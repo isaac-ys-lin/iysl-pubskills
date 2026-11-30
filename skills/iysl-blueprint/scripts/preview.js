@@ -1,7 +1,7 @@
 // Render a deck page by page: PowerPoint (Mac or Windows) or LibreOffice saves a PDF, then pdftoppm rasterizes it.
 // node scripts/preview.js deck.pptx out/preview
 // PowerPoint for Mac is sandboxed, so the deck is copied into its container first; "save as PNG" writes nothing, PDF works.
-import { accessSync, constants, copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { accessSync, constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { homedir, tmpdir } from 'node:os';
 import { basename, delimiter, join, resolve } from 'node:path';
@@ -150,13 +150,35 @@ export function preview(deck, outDir) {
     if (!existsSync(outPdf)) throw new Error('LibreOffice 未產生 PDF，請檢查簡報檔與轉檔訊息。');
     console.warn('LibreOffice 會使用替代字型；此預覽只能檢查版面，請用 PowerPoint 確認正式外觀。');
   }
-  // 144 dpi gives 1920×1080 per page, the design size.
+  // Rasterize into a staging subfolder first so a failed pdftoppm never wipes existing previews.
+  // Only replace the contiguous 1..M run from prior runs; leave unrelated user files (e.g. page-100.png) untouched.
+  const stage = mkdtempSync(join(outDir, '.preview-pages-'));
+  let pages;
   try {
-    execFileSync('pdftoppm', ['-r', '144', '-png', outPdf, join(outDir, 'page')], { stdio: ['ignore', 'ignore', 'pipe'] });
-  } catch (err) {
-    throw new Error(`pdftoppm 轉圖失敗（${reason(err)}）；PDF 已存在 ${outPdf}，逐頁圖片標「受阻」。安裝 Poppler 後重跑。`);
+    // 144 dpi gives 1920×1080 per page, the design size.
+    try {
+      execFileSync('pdftoppm', ['-r', '144', '-png', outPdf, join(stage, 'page')], { stdio: ['ignore', 'ignore', 'pipe'] });
+    } catch (err) {
+      throw new Error(`pdftoppm 轉圖失敗（${reason(err)}）；PDF 已存在 ${outPdf}，逐頁圖片標「受阻」。安裝 Poppler 後重跑。`);
+    }
+    const fresh = numbered(stage, 'page', 'png');
+    const freshSet = new Set(fresh);
+    const byIndex = new Map();
+    for (const f of numbered(outDir, 'page', 'png')) {
+      const idx = parseInt(f.slice('page-'.length), 10);
+      if (!byIndex.has(idx)) byIndex.set(idx, []);
+      byIndex.get(idx).push(f);
+    }
+    const priorContiguous = [];
+    for (let k = 1; byIndex.has(k); k++) priorContiguous.push(...byIndex.get(k));
+    for (const f of priorContiguous) {
+      if (!freshSet.has(f)) rmSync(join(outDir, f), { force: true });
+    }
+    for (const f of fresh) renameSync(join(stage, f), join(outDir, f));
+    pages = fresh.map((f) => resolve(outDir, f));
+  } finally {
+    rmSync(stage, { recursive: true, force: true });
   }
-  const pages = numbered(outDir, 'page', 'png').map((p) => resolve(outDir, p));
   contactSheet(pages, join(outDir, 'sheet.png'), { perRow: 2, width: 980, height: 560 });
   return pages;
 }

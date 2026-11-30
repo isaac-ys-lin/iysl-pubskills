@@ -1,6 +1,6 @@
 ---
 name: iysl-blueprint
-description: Create finished PowerPoint decks with editable charts and HTML/PDF reports from scripts, outlines or meeting notes. Use Blueprint style for these deliverables or to restyle specified charts or images in PowerPoint, Word, Excel, HTML or SVG. Also use when supplied data should become a finished standalone SVG evidence chart for a presentation or report, with a clear takeaway and source. General charting, exploratory analysis, software or architecture blueprints, design-system maintenance, outlines and image-prompt decks are outside scope.
+description: Create finished PowerPoint decks with editable charts and HTML/PDF reports from scripts, outlines or meeting notes. Use Blueprint style for these deliverables or to restyle specified charts or images in PowerPoint, Word, Excel, HTML or SVG; Blueprint is the default style when the user names no other style. Also use when supplied data should become a finished standalone SVG evidence chart for a presentation or report, with a clear takeaway and source. General charting, exploratory analysis, software or architecture blueprints, design-system maintenance, outlines and image-prompt decks are outside scope.
 metadata:
   compatibility: PPTX assembly requires Node.js 22 or later and npm (run npm ci once in the skill folder); the SVG chart renderer alone needs only Node.js. LibreOffice or PowerPoint (Mac or Windows) is optional for page previews; report PDFs need Chrome, Edge, Chromium or Brave.
 ---

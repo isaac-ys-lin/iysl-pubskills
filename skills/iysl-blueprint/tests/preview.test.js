@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -45,7 +45,8 @@ printf 'fake sheet' > "$sheet"
     assert.equal(result.status, 0, result.stderr);
     const calls = readFileSync(log, 'utf8').trim().split('\n');
     assert.deepEqual(calls.slice(0, 7), ['soffice', '--headless', '--convert-to', 'pdf', '--outdir', out, deck]);
-    assert.deepEqual(calls.slice(7, 13), ['pdftoppm', '-r', '144', '-png', join(out, 'deck.pdf'), join(out, 'page')]);
+    assert.deepEqual(calls.slice(7, 12), ['pdftoppm', '-r', '144', '-png', join(out, 'deck.pdf')]);
+    assert.ok(calls[12].startsWith(join(out, '.preview-pages-')) && calls[12].endsWith('/page'));
     assert.equal(calls[13], 'ffmpeg');
     assert.ok(existsSync(join(out, 'deck.pdf')));
     assert.ok(existsSync(join(out, 'page-1.png')));
@@ -62,6 +63,60 @@ printf 'fake sheet' > "$sheet"
     assert.equal(one.status, 0, one.stderr);
     assert.ok(!readFileSync(log, 'utf8').includes('ffmpeg'));
     assert.ok(existsSync(join(single, 'page-1.png')) && !existsSync(join(single, 'sheet.png')));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('re-running preview with fewer pages removes stale page images', { skip: process.platform === 'win32' && 'POSIX shell shims' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'iysl-blueprint-preview-'));
+  try {
+    const bin = join(dir, 'bin'), out = join(dir, 'out'), deck = join(dir, 'deck.pptx'), log = join(dir, 'calls');
+    mkdirSync(bin);
+    writeFileSync(deck, 'fake deck');
+    writeFileSync(join(bin, 'soffice'), `#!/bin/sh
+while [ "$#" -gt 0 ]; do
+  if [ "$1" = '--outdir' ]; then outdir="$2"; fi
+  shift
+done
+printf 'fake PDF' > "$outdir/deck.pdf"
+`, { mode: 0o755 });
+    writeFileSync(join(bin, 'pdftoppm'), `#!/bin/sh
+if [ "$FAKE_FAIL" = "1" ]; then echo 'pdftoppm boom' >&2; exit 1; fi
+for arg do prefix="$arg"; done
+n=1
+while [ "$n" -le "$FAKE_PAGES" ]; do printf 'fake PNG %s' "$n" > "\${prefix}-$n.png"; n=$((n + 1)); done
+`, { mode: 0o755 });
+    writeFileSync(join(bin, 'ffmpeg'), `#!/bin/sh
+printf '%s\\n' "$@" > "$FAKE_LOG"
+for arg do sheet="$arg"; done
+printf 'fake sheet' > "$sheet"
+`, { mode: 0o755 });
+    const run = (pages, extra = {}) => spawnSync(process.execPath, [script, deck, out], {
+      encoding: 'utf8', env: { ...process.env, PATH: bin, FAKE_LOG: log, FAKE_PAGES: String(pages), ...extra },
+    });
+
+    assert.equal(run(3).status, 0);
+    assert.ok(existsSync(join(out, 'page-3.png')));
+    // Unrelated user file matching page-N.png outside the contiguous 1..3 run must survive and stay out of sheet.png.
+    writeFileSync(join(out, 'page-100.png'), 'user file');
+    const second = run(2);
+    assert.equal(second.status, 0, second.stderr);
+    assert.ok(!existsSync(join(out, 'page-3.png')), 'stale page-3.png survived the shorter run');
+    assert.ok(existsSync(join(out, 'page-100.png')), 'unrelated user page-100.png was deleted');
+    assert.equal(readFileSync(join(out, 'page-100.png'), 'utf8'), 'user file');
+    assert.deepEqual(readdirSync(out).filter((f) => f.startsWith('page-')).sort(), ['page-1.png', 'page-100.png', 'page-2.png']);
+    const inputs = readFileSync(log, 'utf8').trim().split('\n').filter((a, i, all) => all[i - 1] === '-i');
+    assert.deepEqual(inputs, [join(out, 'page-1.png'), join(out, 'page-2.png')]);
+    assert.doesNotMatch(second.stdout, /page-3\.png|page-100\.png/);
+
+    // A failing pdftoppm must leave existing page images and sheet.png intact, and leave no staging folder behind.
+    const failed = run(2, { FAKE_FAIL: '1' });
+    assert.notEqual(failed.status, 0);
+    assert.ok(existsSync(join(out, 'page-1.png')));
+    assert.ok(existsSync(join(out, 'page-2.png')));
+    assert.ok(existsSync(join(out, 'sheet.png')));
+    assert.deepEqual(readdirSync(out).filter((f) => f.startsWith('.preview-pages-')), []);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
