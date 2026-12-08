@@ -39,16 +39,16 @@ test('無數字稿可用可編輯泳道；指定 SVG 時保留圖像後備', asy
   assert.ok(Object.keys(imageDeck.files).some(name => name.endsWith('.svg')));
 });
 
-test('責任與步驟在報告附表都靠左，長標籤依換行增加高度', () => {
-  const steps = Array.from({ length: 6 }, (_, i) => ({
-    owner: '甲乙丙丁'[i % 4], label: '依 SOP-A3 核對場地與器材條件後記錄例外',
-  }));
-  const chart = { ...spec, steps };
-  const model = prepare(chart);
-  const height = reportHeight(model, 980, 24);
-  assert.ok(height > 360);
+test('責任與步驟在報告附表都靠左；長標籤換成兩行時高度跟著增加，放不進兩行就報錯', () => {
+  const long = '依 SOP-A3 核對場地與器材條件後記錄例外';
+  const steps = (n, label) => Array.from({ length: n }, (_, i) => ({ owner: '甲乙丙丁'[i % 4], label }));
+  const chart = { ...spec, steps: steps(3, long) };
+  const height = reportHeight(prepare(chart), 980, 24);
+  assert.ok(height > reportHeight(prepare({ ...spec, steps: steps(3, '核對場地') }), 980, 24));
   assert.deepEqual(render(chart, { width: 980, height, chartPx: 24 }).model.warnings, []);
-  assert.throws(() => render(chart, { width: 980, height: 360, chartPx: 24 }), /空間/);
+  assert.throws(() => render(chart, { width: 980, height: 120, chartPx: 24 }), /放不下/);
+  // Six steps leave each label four characters a row: the layout refuses instead of adding rows or shrinking type.
+  assert.throws(() => render({ ...spec, steps: steps(6, long) }, { width: 980, height: 600, chartPx: 24 }), /放不進 2 行/);
   const { html } = buildReport({ title: '交接', message: '確認責任', sections: [{
     claim: '各角色的動作', blocks: [{ type: 'chart', title: '交接程序', chart }],
   }] });

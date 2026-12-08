@@ -7,6 +7,7 @@ import JSZip from 'jszip';
 import { T, C, MARK, PLATE, FOCUS_BUDGET, SLIDE_FONT, delta, formatValue, textWidth, documentCategories, borrowedNotice, prepare, decimalsOf, shownDigits, textOn, tickText, boxesOverlap, segmentHitsBox } from './core.js';
 import { render } from './svg.js';
 import { swimlaneLayout } from './swimlane.js';
+import { DIAGRAMS, diagramScene } from './diagram.js';
 import { isFigure, figureInput, resolveFigure, figurePaletteWarnings } from './figure.js';
 import { svgToPng } from './png.js';
 import { isMain, rerunForMode } from './main.js';
@@ -402,6 +403,27 @@ function nativeSwimlane(slide, model, area) {
   });
 }
 
+// Concept diagrams as editable shapes: the checked scene from scripts/diagram.js, one shape per box, label and connector run.
+// Labels carry the scene's own line breaks and never re-wrap, so PowerPoint cannot add a row the layout did not plan.
+function nativeDiagram(slide, model, area) {
+  const s = diagramScene(model, area.w, area.h, CHART);
+  const grid = T.slide.gridPx ?? 1, ox = Math.round(area.x / grid) * grid, oy = Math.round(area.y / grid) * grid;
+  for (const it of s.items) {
+    if (it.t === 'box') box(slide, ox + it.x, oy + it.y, it.w, it.h, it.fill);
+    else if (it.t === 'link') {
+      it.points.slice(1).forEach(([bx, by], i) => {
+        const [ax, ay] = it.points[i], last = i === it.points.length - 2;
+        slide.addShape('line', { x: inch(ox + Math.min(ax, bx)), y: inch(oy + Math.min(ay, by)), w: inch(Math.abs(bx - ax)), h: inch(Math.abs(by - ay)), flipH: bx < ax, flipV: by < ay,
+          line: { color: hex(it.color), width: pt(it.width), ...(last && it.arrow ? { endArrowType: 'triangle' } : {}) } });
+      });
+    } else {
+      slide.addText(it.rows.join('\n'), { x: inch(ox + it.x), y: inch(oy + it.y), w: inch(it.w), h: inch(it.h), fontFace: SLIDE_FONT, fontSize: pt(s.px), color: hex(it.color),
+        bold: it.bold, align: it.align, valign: it.valign, margin: 0, lineSpacing: pt(s.leading), fit: 'none', wrap: false });
+    }
+  }
+}
+const drawnAsDiagram = (kind) => DIAGRAMS.has(kind) || (PLATE && kind === 'swimlane');
+
 function chart(slide, spec, area, ctx) {
   let model = ctx.model;
   const scatterRefs = model.kind === 'scatter' && model.refs.length > 0;
@@ -409,7 +431,8 @@ function chart(slide, spec, area, ctx) {
   const tiny = native && tinyValues(model);
   if (tiny) ctx.warn(`第 ${ctx.n} 頁圖表：非零極小值在顯示精度下會變成 0，改用 SVG`);
   if (scatterRefs && spec.native !== false) ctx.warn(`第 ${ctx.n} 頁圖表：散佈圖以 SVG 保留參考線，請修改原始圖表 JSON 後重產。`);
-  if (model.kind === 'swimlane' && spec.native !== false) nativeSwimlane(slide, model, area);
+  if (drawnAsDiagram(model.kind) && spec.native !== false) nativeDiagram(slide, model, area);
+  else if (model.kind === 'swimlane' && spec.native !== false) nativeSwimlane(slide, model, area);
   else if (native && !tiny) nativeChart(slide, model, area, ctx);
   else {
     const rendered = render(spec, { width: area.w, height: area.h, font: SLIDE_FONT, categoryOrder: ctx.categoryOrder });
@@ -434,7 +457,7 @@ const CAP = { numbers: [2, 4], numbersNote: 1, summary: [2, 3], summaryBody: 3, 
   columnsBody: Infinity, compareRows: Infinity, tableRows: Infinity, closeRows: Infinity, ...T.capacity };
 const capRange = (key, fallback) => CAP[key] ?? fallback;
 const outside = (count, [lo, hi]) => count < lo || count > hi;
-const CHART_KINDS = new Set(['rank', 'line', 'slope', 'share', 'scatter', 'table', 'multiples', 'bridge', 'histogram', 'strip', 'matrix', 'dumbbell', 'funnel', 'heat', 'grouped', 'sharetrend', 'combo', 'bullet', 'waffle', 'mekko', 'pareto', 'tornado', 'box', 'ordered', 'contrib', 'swimlane']);
+const CHART_KINDS = new Set(['rank', 'line', 'slope', 'share', 'scatter', 'table', 'multiples', 'bridge', 'histogram', 'strip', 'matrix', 'dumbbell', 'funnel', 'heat', 'grouped', 'sharetrend', 'combo', 'bullet', 'waffle', 'mekko', 'pareto', 'tornado', 'box', 'ordered', 'contrib', 'swimlane', ...DIAGRAMS]);
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
 const emptyCell = (v) => isObject(v) && Object.values(v).every((x) => x === null || x === undefined || x === '' || (Array.isArray(x) && !x.length));
@@ -570,7 +593,8 @@ export function validateStory(story) {
       check(CHART_KINDS.has(v.kind), `${path}.kind`, `${who ? `為${who}` : ''}選用 ${[...CHART_KINDS].join('、')} 其中一種圖表${who ? '' : '；選單沒有的圖，畫成 SVG 後改填 {"figure": "檔名.svg"}'}`);
       if (v.native !== undefined) check(typeof v.native === 'boolean', `${path}.native`, '填入 true 或 false');
       if (v.digits !== undefined) digits(v.digits, `${path}.digits`);
-      for (const key of ['categories', 'x', 'periods', 'rowLabels', 'colLabels']) if (v[key] !== undefined) check(Array.isArray(v[key]) && v[key].every((s) => typeof s === 'string'), `${path}.${key}`, '改成文字字串陣列');
+      // Concept diagrams name their own fields (a quadrant's x is an axis, not a list of periods); prepare() checks them below.
+      if (!DIAGRAMS.has(v.kind)) for (const key of ['categories', 'x', 'periods', 'rowLabels', 'colLabels']) if (v[key] !== undefined) check(Array.isArray(v[key]) && v[key].every((s) => typeof s === 'string'), `${path}.${key}`, '改成文字字串陣列');
       if (v.columns && Array.isArray(v.columns)) v.columns.forEach((c, j) => {
         check(isObject(c), `${path}.columns[${j}]`, '改成欄位物件');
         str(c.name, `${path}.columns[${j}].name`, true);

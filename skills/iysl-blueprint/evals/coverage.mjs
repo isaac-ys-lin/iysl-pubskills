@@ -18,7 +18,13 @@ const KIND_ORDER = ['rank', 'line', 'slope', 'share', 'scatter', 'table', 'multi
 // A focus to add where the example has none, so the focus-on variant exists.
 const ADD_FOCUS = {
   slope: (s) => s.rows[0].label, dumbbell: (s) => s.rows[0].label, box: (s) => s.groups[0].label, strip: (s) => s.groups[0].label,
-  swimlane: () => 1, tree: () => 1, stages: () => 1, quadrant: () => 0, loop: () => 0, layers: () => 0,
+  swimlane: () => 1, stages: () => 1,
+};
+// Diagrams that mark focus on their own nodes: the example carries the focus-on variant, and stripping the flags gives the other.
+const FLAGGED = new Set(['tree', 'quadrant', 'loop', 'layers']);
+const unflag = (v) => {
+  if (v && typeof v === 'object') { delete v.focus; Object.values(v).forEach(unflag); }
+  return v;
 };
 
 function layoutPages() {
@@ -89,6 +95,10 @@ function chartPages(skip) {
     const page = (visual) => ({ type: 'evidence', kicker: '圖種', claim: `${kind}：涵蓋樣本`, visual,
       takeaway: '這一頁只用來檢查這種圖在版面裡的顏色、字級與格線。',
       sources: { source: spec.source ?? SOURCES.source, ...(spec.unit ? { unit: spec.unit } : {}), ...(spec.period ? { period: spec.period } : {}) } });
+    if (FLAGGED.has(kind)) {
+      pages.push({ id: `chart-${kind}:focus`, page: page(clone(spec)) }, { id: `chart-${kind}:plain`, page: page(unflag(clone(spec))) });
+      continue;
+    }
     const focus = spec.focus ?? ADD_FOCUS[kind]?.(spec);
     if (focus !== undefined) pages.push({ id: `chart-${kind}:focus`, page: page({ ...clone(spec), focus }) });
     const plain = clone(spec);

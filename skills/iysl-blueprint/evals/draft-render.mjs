@@ -28,7 +28,8 @@ function frame(xml) {
 const solid = (xml) => /<a:solidFill>\s*<a:srgbClr val="([0-9A-Fa-f]{6})"/.exec(xml ?? '')?.[1];
 
 function drawText(body, f) {
-  const anchor = attr(/<a:bodyPr[^>]*>/.exec(body)?.[0] ?? '', 'anchor') ?? 't';
+  const bodyPr = /<a:bodyPr[^>]*>/.exec(body)?.[0] ?? '';
+  const anchor = attr(bodyPr, 'anchor') ?? 't', noWrap = attr(bodyPr, 'wrap') === 'none';
   const rows = [];
   for (const para of body.matchAll(/<a:p>([\s\S]*?)<\/a:p>/g)) {
     const pPr = /<a:pPr[^>]*>[\s\S]*?<\/a:pPr>|<a:pPr[^>]*\/>/.exec(para[1])?.[0] ?? '';
@@ -48,7 +49,7 @@ function drawText(body, f) {
     for (const g of glyphs) {
       if (g.br) { lines.push(line); line = []; used = 0; continue; }
       const w = textWidth(g.ch, g.style.px) * (g.style.bold ? 1.04 : 1);
-      if (line.length && used + w > width + 0.5) { lines.push(line); line = []; used = 0; }
+      if (!noWrap && line.length && used + w > width + 0.5) { lines.push(line); line = []; used = 0; }
       line.push({ ...g, w }); used += w;
     }
     lines.push(line);

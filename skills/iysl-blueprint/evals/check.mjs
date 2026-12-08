@@ -6,6 +6,19 @@ import { isFigure, figureText, figureVisibleText } from '../scripts/figure.js';
 import { normalize, numbers, found, calculations, calculationPattern } from './numbers.mjs';
 import { isMain, rerunForMode } from '../scripts/main.js';
 import { prepare, delta, formatValue, shownDigits } from '../scripts/core.js';
+import { DIAGRAMS, diagramLabels } from '../scripts/diagram.js';
+
+// Diagrams of structure, not of numbers: a manuscript without figures may use them, and their labels are checked against its words.
+const CONCEPT = new Set(['swimlane', ...DIAGRAMS]);
+const bare = (s) => String(s).replace(/[\s\p{P}\p{S}]/gu, '').toLowerCase();
+// A diagram label condenses the manuscript and may not add to it: at least half of its character pairs (words, for Latin) appear there.
+function traced(label, script) {
+  const text = bare(label);
+  if ([...text].length < 2 || script.includes(text)) return true;
+  const units = (String(label).toLowerCase().match(/[a-z0-9]{2,}|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+/gu) ?? [])
+    .flatMap((run) => (/^[a-z0-9]/.test(run) ? [run] : [...run].length < 2 ? [] : [...run].slice(1).map((ch, i) => [...run][i] + ch)));
+  return !units.length || units.filter((u) => script.includes(u)).length / units.length >= 0.5;
+}
 
 // Stage-layer audit/disclaimer boilerplate that belongs in sources.more, footnotes, or speaker notes.
 const AUDIT_TONE_RE = /(?:惟仍須|惟仍需|惟須視|惟應視|僅供內部參考|僅供參考|實際仍依[^，。；]{0,16}為準|不含(?:豁免|團體|轉換|附約)[^，。；]*等|排除[^，。；]{1,12}後之|\(\s*[nN]\s*=\s*[\d,]+\s*\))/;
@@ -119,6 +132,7 @@ export async function check(story, script, { baseDir = '.' } = {}) {
   story = resolveStory(story, { baseDir });
   if (typeof script !== 'string' || !script.trim()) throw new Error('script.md 必須是非空文字稿；請提供原始內容。');
   const original = numbers(script);
+  const plain = bare(script);
   const warnings = [];
   const categoryOrder = deckCategories(story);
   if (original.some((n) => !n.valid)) throw new Error('原稿含無法以有限數字精確表示的數值；請核對科學記號或調整單位，保留原始資料。');
@@ -134,11 +148,17 @@ export async function check(story, script, { baseDir = '.' } = {}) {
     if (typeof page.sources?.source !== 'string' || !page.sources.source.trim()) {
       throw new Error(`第 ${n} 頁 sources.source 缺少資料來源；請填文字稿名稱，虛構稿也要註明。`);
     }
-    if (!original.length && page.type === 'evidence' && !['table', 'swimlane'].includes(page.visual.kind) && !isFigure(page.visual)) {
-      throw new Error(`第 ${n} 頁：文字稿沒有可核對的數字，不能放量化圖表；請改用 statement、compare、close、泳道圖或純文字 table。`);
+    if (!original.length && page.type === 'evidence' && page.visual.kind !== 'table' && !CONCEPT.has(page.visual.kind) && !isFigure(page.visual)) {
+      throw new Error(`第 ${n} 頁：文字稿沒有可核對的數字，不能放量化圖表；請改用 statement、compare、close、概念圖解（${[...CONCEPT].join('、')}）或純文字 table。`);
     }
-    if (!original.length && page.type === 'panels' && page.visual.items.some((cell) => cell.visual && typeof cell.visual === 'object' && cell.visual.kind && !['table', 'swimlane'].includes(cell.visual.kind))) {
-      throw new Error(`第 ${n} 頁：文字稿沒有可核對的數字，panels 內不能放量化圖表；請改用文字、清單、重點、自畫圖、泳道圖或純文字 table。`);
+    if (!original.length && page.type === 'panels' && page.visual.items.some((cell) => cell.visual && typeof cell.visual === 'object' && cell.visual.kind && cell.visual.kind !== 'table' && !CONCEPT.has(cell.visual.kind))) {
+      throw new Error(`第 ${n} 頁：文字稿沒有可核對的數字，panels 內不能放量化圖表；請改用文字、清單、重點、自畫圖、概念圖解或純文字 table。`);
+    }
+    const diagrams = page.type === 'evidence' ? [page.visual] : page.type === 'panels' ? page.visual.items.map((cell) => cell.visual) : [];
+    for (const visual of diagrams) {
+      if (!visual || typeof visual !== 'object' || !CONCEPT.has(visual.kind)) continue;
+      const added = diagramLabels(prepare(visual)).filter((label) => !traced(label, plain));
+      if (added.length) warnings.push(`第 ${n} 頁 ${visual.kind}：標籤「${added.join('」「')}」在原稿找不到對應的文字；圖解只能濃縮原稿，補寫的內容請刪除或先補進原稿。`);
     }
     const allowed = [...original, ...calculations(page, original, n)];
     // panels' split is a width ratio, not a measurement.
@@ -209,7 +229,7 @@ export async function check(story, script, { baseDir = '.' } = {}) {
     }
   }
   // Visual-first & layout-rhythm soft checks across contiguous content slides; structural dividers reset streaks.
-  let prevContent = null, textRun = [], diagramRun = 0;
+  let prevContent = null, textRun = [], diagramRun = 0, contentPages = 0, conceptPages = 0;
   for (let i = 0; i < story.pages.length; i++) {
     const page = story.pages[i], n = i + 1;
     if (['cover', 'section', 'close'].includes(page.type)) {
@@ -222,9 +242,11 @@ export async function check(story, script, { baseDir = '.' } = {}) {
     if (prevContent && curSig === prevContent.sig) {
       warnings.push(`第 ${prevContent.n}、${n} 頁連續使用相同版型（${curSig}）：核對兩頁的比較對象與閱讀問題；延續同一比較時保留相同尺度與版型。`);
     }
-    const conceptPage = ['flow', 'process'].includes(page.type) || curSig === 'evidence:swimlane'
-      || (page.type === 'panels' && page.visual.items.some(cell => panelCellKind(cell) === 'swimlane'));
+    const conceptPage = ['flow', 'process'].includes(page.type) || (page.type === 'evidence' && CONCEPT.has(page.visual?.kind))
+      || (page.type === 'panels' && page.visual.items.some(cell => CONCEPT.has(panelCellKind(cell))));
     diagramRun = conceptPage ? diagramRun + 1 : 0;
+    contentPages += 1;
+    if (conceptPage) conceptPages += 1;
     if (diagramRun === 3) warnings.push(`第 ${n - 2}～${n} 頁連用概念圖：核對每頁分別要讀出哪一個關係。同一流程可沿用版型，單一決議可直接寫出。`);
     prevContent = { n, sig: curSig };
     if (isPureTextPage(page)) {
@@ -236,7 +258,13 @@ export async function check(story, script, { baseDir = '.' } = {}) {
       textRun = [];
     }
   }
+  // A diagram earns its page when the relation is hard to say in a sentence; a deck that is mostly diagrams has stopped arguing.
+  if (conceptPages >= 3 && conceptPages * 3 > contentPages) {
+    warnings.push(`概念圖佔 ${contentPages} 頁內容頁中的 ${conceptPages} 頁，超過三分之一：逐頁核對，一句話或一張表能說清楚的改回 statement、list 或 table。`);
+  }
   const result = await build(story);
+  const stamped = result.warnings.filter((w) => /處焦點，上限/.test(w));
+  if (stamped.length) throw new Error(stamped.join(' '));
   return { ...result, warnings: [...result.warnings, ...warnings], pages: story.pages.length };
 }
 

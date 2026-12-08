@@ -14,6 +14,7 @@ export const PLATE = Boolean(C.ladder);
 // Several marks stressed at once take the darkest ink, so the spot color stays on at most a couple of marks per page.
 export const EMPHASIS = C.emphasis ?? C.focus;
 export const FOCUS_BUDGET = tokens.budget?.focusPerPage ?? Infinity;
+const DIAGRAM_BUDGET = tokens.budget?.diagram;
 export const FONT_FAMILY = [...tokens.font.latin, ...tokens.font.cjk, 'sans-serif']
   .map((f) => (f.includes(' ') ? `'${f}'` : f)).join(', ');
 // Inside PowerPoint every run uses one font, font.slide in the design layer. The default, Microsoft JhengHei,
@@ -251,6 +252,7 @@ export function prepare(spec, opts = {}) {
   need(spec.palette === undefined || ['ink', 'hue'].includes(spec.palette), '圖表的 palette 只能是 ink 或 hue');
   const built = fn(spec, model, opts);
   built.focusSlots = focusSlots(built);
+  need(!DIAGRAM_BUDGET?.[spec.kind] || built.focusSlots <= FOCUS_BUDGET, `${spec.kind} 的 focus 標了 ${built.focusSlots} 處，上限 ${FOCUS_BUDGET} 處：只留這張圖要讀者帶走的一兩處。`);
   if (built.focusSlots > FOCUS_BUDGET) built.warnings.push(`focus 標了 ${built.focusSlots} 處，上限 ${FOCUS_BUDGET} 處：只留最該看的一兩處，其餘交給標籤文字。`);
   return built;
 }
@@ -272,8 +274,98 @@ KINDS.swimlane = (spec, model) => {
   need(model.owners.length >= 2, '同一角色的步驟請用 process；泳道圖需要跨角色交接');
   if (spec.focus !== undefined) need(Number.isInteger(spec.focus) && spec.focus >= 0 && spec.focus < model.steps.length, 'swimlane 的 focus 必須是有效的步驟索引');
   model.focus = spec.focus;
-  if (model.steps.length > 6 || model.owners.length > 4) model.warnings.push('泳道圖超過 6 步或 4 個角色，請檢查標籤空間或依交接點拆段');
+  const b = PLATE && DIAGRAM_BUDGET?.swimlane;
+  if (b) {
+    need(model.steps.length <= b.steps, `swimlane 有 ${model.steps.length} 步，上限 ${b.steps} 步：依交接點拆成兩頁。`);
+    need(model.owners.length <= b.lanes, `swimlane 有 ${model.owners.length} 個角色，上限 ${b.lanes} 個：合併同一方的角色，或依階段拆成兩頁。`);
+  } else if (model.steps.length > 6 || model.owners.length > 4) model.warnings.push('泳道圖超過 6 步或 4 個角色，請檢查標籤空間或依交接點拆段');
   return model;
+};
+
+// ---- concept diagrams: structure without numbers. Their budgets are hard limits, because past them a page stops
+// reading as one idea; the message says how to split. Layouts live in scripts/diagram.js.
+const said = (v, what) => { need(typeof v === 'string' && v.trim(), `${what} 需要原稿可核對的文字`); return v.trim(); };
+const flagged = (v, what) => { need(v === undefined || typeof v === 'boolean', `${what} 的 focus 填 true 或 false`); return v === true; };
+const listed = (v, what) => { need(Array.isArray(v), `${what} 必須是陣列`); return v; };
+function budget(kind) {
+  need(DIAGRAM_BUDGET?.[kind], `這個設計層沒有 ${kind} 的圖解預算（budget.diagram.${kind}），不能畫這種圖`);
+  return DIAGRAM_BUDGET[kind];
+}
+const between = (n, [lo, hi], what, hint) => need(n >= lo && n <= hi, `${what}有 ${n} 個，限 ${lo}–${hi} 個：${hint}`);
+
+KINDS.tree = (spec, m) => {
+  const b = budget('tree');
+  m.nodes = [];
+  const walk = (node, level, parent, path) => {
+    need(node && typeof node === 'object' && !Array.isArray(node), `${path} 必須是物件`);
+    need(level < b.levels, `tree 超過 ${b.levels} 層：把最深一層移到下一頁，各自畫成一棵樹。`);
+    const kids = node.children === undefined ? [] : listed(node.children, `${path}.children`);
+    if (kids.length) between(kids.length, [2, b.children], `${path} 的子項`, '只有一個子項就併回上一層；太多就先歸類，或拆成兩頁。');
+    const i = m.nodes.push({ label: said(node.label, `${path}.label`), level, parent, focus: flagged(node.focus, path), leaf: !kids.length }) - 1;
+    kids.forEach((kid, k) => walk(kid, level + 1, i, `${path}.children[${k}]`));
+  };
+  walk(spec.root, 0, null, 'tree.root');
+  need(m.nodes.length > 1, 'tree 至少要把問題拆成兩個子項');
+  m.depth = Math.max(...m.nodes.map((nd) => nd.level)) + 1;
+  const leaves = m.nodes.filter((nd) => nd.leaf).length;
+  need(leaves <= b.leaves, `tree 有 ${leaves} 個末端項目，上限 ${b.leaves} 個：從第二層拆成兩頁。`);
+  if (m.depth === 2) m.warnings.push('只拆一層的樹狀圖：並列的幾個項目用 columns 版型更清楚。');
+  return m;
+};
+
+KINDS.stages = (spec, m) => {
+  const b = budget('stages');
+  between(listed(spec.stages, 'stages.stages').length, b.stages, 'stages 的階段', '兩個階段用 compare；太多就合併相鄰階段，或拆成兩頁。');
+  m.stages = spec.stages.map((st, i) => said(st, `stages[${i}]`));
+  need(listed(spec.rows, 'stages.rows').length >= 1, 'stages 至少需要一列比較面向；只有階段名稱請用 process 版型');
+  need(spec.rows.length <= b.rows, `stages 有 ${spec.rows.length} 列，上限 ${b.rows} 列：只留決策會用到的面向，或拆成兩頁。`);
+  m.rows = spec.rows.map((row, r) => {
+    need(row && Array.isArray(row.cells) && row.cells.length === m.stages.length, `stages.rows[${r}].cells 要和階段一樣多（${m.stages.length} 格）；沒有內容的格子填空字串`);
+    return { label: said(row.label, `stages.rows[${r}].label`), cells: row.cells.map((c, i) => { need(typeof c === 'string', `stages.rows[${r}].cells[${i}] 必須是文字`); return c.trim(); }) };
+  });
+  const cells = m.rows.flatMap((r) => r.cells).filter(Boolean).length;
+  need(cells <= b.cells, `stages 有 ${cells} 格內容，上限 ${b.cells} 格：刪掉各階段都一樣的列，或拆成兩頁。`);
+  if (spec.focus !== undefined) need(Number.isInteger(spec.focus) && spec.focus >= 0 && spec.focus < m.stages.length, 'stages 的 focus 必須是有效的階段索引');
+  m.focus = spec.focus;
+  if (m.rows.length === 1) m.warnings.push('只有一列的階段圖：依序的幾個步驟用 process 版型更清楚。');
+  return m;
+};
+
+KINDS.quadrant = (spec, m) => {
+  const b = budget('quadrant');
+  for (const k of ['x', 'y']) {
+    need(spec[k] && typeof spec[k] === 'object', `quadrant.${k} 需要 label、low、high`);
+    m[k] = { label: said(spec[k].label, `quadrant.${k}.label`), low: said(spec[k].low, `quadrant.${k}.low`), high: said(spec[k].high, `quadrant.${k}.high`) };
+  }
+  need(listed(spec.cells, 'quadrant.cells').length === 4, 'quadrant 需要剛好 4 格；三類或五類以上的分類請用 columns 或 table');
+  const side = (v) => v === 'low' || v === 'high';
+  m.cells = spec.cells.map((cell, i) => {
+    need(cell && side(cell.x) && side(cell.y), `quadrant.cells[${i}] 的 x、y 各填 low 或 high`);
+    const items = cell.items === undefined ? [] : listed(cell.items, `quadrant.cells[${i}].items`);
+    need(items.length <= b.items, `quadrant.cells[${i}] 有 ${items.length} 項，上限 ${b.items} 項：只留最能代表這一格的例子。`);
+    return { x: cell.x, y: cell.y, label: said(cell.label, `quadrant.cells[${i}].label`), items: items.map((it, k) => said(it, `quadrant.cells[${i}].items[${k}]`)), focus: flagged(cell.focus, `quadrant.cells[${i}]`) };
+  });
+  need(new Set(m.cells.map((c) => c.x + c.y)).size === 4, 'quadrant 的四格要各佔一個象限，x、y 的組合不能重複');
+  return m;
+};
+
+KINDS.loop = (spec, m) => {
+  const b = budget('loop');
+  between(listed(spec.nodes, 'loop.nodes').length, b.nodes, 'loop 的節點', '兩個互相推動的因素寫成一句話；太多就合併相鄰步驟，一頁只畫一個循環。');
+  m.nodes = spec.nodes.map((nd, i) => ({ label: said(nd?.label, `loop.nodes[${i}].label`), focus: flagged(nd.focus, `loop.nodes[${i}]`) }));
+  m.center = spec.center === undefined ? null : said(spec.center, 'loop.center');
+  return m;
+};
+
+KINDS.layers = (spec, m) => {
+  const b = budget('layers');
+  between(listed(spec.layers, 'layers.layers').length, b.layers, 'layers 的層', '兩層用 compare 或 list；太多就合併相鄰的層，或拆成兩頁。');
+  m.layers = spec.layers.map((layer, i) => {
+    const items = listed(layer?.items, `layers.layers[${i}].items`);
+    between(items.length, [1, b.items], `layers.layers[${i}] 的項目`, '沒有內容的層併入相鄰的層；太多就先歸類。');
+    return { label: said(layer.label, `layers.layers[${i}].label`), items: items.map((it, k) => said(it, `layers.layers[${i}].items[${k}]`)), focus: flagged(layer.focus, `layers.layers[${i}]`) };
+  });
+  return m;
 };
 
 KINDS.rank = (spec, m) => {

@@ -2,8 +2,9 @@
 // dominant-baseline or CSS, so PowerPoint's SVG renderer and resvg agree.
 // node scripts/svg.js chart.json out.svg [--bare] [--width inches] [--height px]
 import { readFileSync, writeFileSync } from 'node:fs';
-import { T, C, MARK, FONT_FAMILY, prepare, formatValue, tickText, textWidth, boxesOverlap, segmentHitsBox } from './core.js';
+import { T, C, MARK, PLATE, FONT_FAMILY, prepare, formatValue, tickText, textWidth, boxesOverlap, segmentHitsBox } from './core.js';
 import { swimlaneLayout } from './swimlane.js';
+import { DIAGRAMS, diagramScene } from './diagram.js';
 import { isMain } from './main.js';
 
 // Drawing is synchronous, as is the BOXES collector below. Restore sizes after each render.
@@ -857,7 +858,33 @@ DRAW.box = (m, W, H, warn) => {
   return P.join('');
 };
 
+// Concept diagrams arrive as a checked scene (scripts/diagram.js); painting adds nothing to it.
+function paintScene(s) {
+  const parts = [];
+  for (const it of s.items) {
+    if (it.t === 'box') parts.push(rect(it.x, it.y, it.w, it.h, { fill: it.fill }));
+    else if (it.t === 'link') {
+      const pts = it.points.map((p) => [...p]);
+      if (it.arrow) {
+        const [ax, ay] = pts.at(-2), [bx, by] = pts.at(-1), len = Math.hypot(bx - ax, by - ay), head = it.width * 5;
+        const ux = (bx - ax) / len, uy = (by - ay) / len, cx = bx - ux * head, cy = by - uy * head;
+        pts[pts.length - 1] = [cx, cy];
+        parts.push(`<path d="M${n(bx)} ${n(by)} L${n(cx - uy * head / 2)} ${n(cy + ux * head / 2)} L${n(cx + uy * head / 2)} ${n(cy - ux * head / 2)} Z" fill="${it.color}"/>`);
+      }
+      parts.push(path(pts, { stroke: it.color, width: it.width }));
+    } else {
+      const top = it.valign === 'top' ? it.y : it.y + (it.h - it.rows.length * s.leading) / 2;
+      const x = it.align === 'center' ? it.x + it.w / 2 : it.align === 'right' ? it.x + it.w : it.x;
+      const anchor = it.align === 'center' ? 'middle' : it.align === 'right' ? 'end' : undefined;
+      it.rows.forEach((row, i) => parts.push(text(x, mid(top + (i + 0.5) * s.leading, s.px), row, { size: s.px, fill: it.color, weight: it.bold ? 700 : undefined, anchor })));
+    }
+  }
+  return parts.join('');
+}
+for (const kind of DIAGRAMS) DRAW[kind] = (m, W, H) => paintScene(diagramScene(m, W, H, PX));
+
 DRAW.swimlane = (m, W, H) => {
+  if (PLATE) return paintScene(diagramScene(m, W, H, PX));
   const { lanes, nodes, nodeWidth, nodeHeight, gap, leading } = swimlaneLayout(m, W, H, PX, textWidth);
   const parts = [];
   const labels = (rows, x, cy, opts) => rows.forEach((row, i) => {
@@ -967,6 +994,7 @@ export function framed(spec, opts = {}) {
 
 // Keep enough vertical space for document charts whose categories run down the page.
 export function reportHeight(model, width = Math.round(6.8 * T.slide.pxPerIn), px = T.screen?.type?.chart ?? 24) {
+  if (DIAGRAMS.has(model.kind) || (PLATE && model.kind === 'swimlane')) return diagramScene(model, width, null, px).H;
   if (model.kind === 'swimlane') return Math.max(360, swimlaneLayout(model, width, null, px, textWidth).naturalHeight);
   const count = {
     rank: model.rows?.length, slope: model.rows?.length, share: model.rows?.length,

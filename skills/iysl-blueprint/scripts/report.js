@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { T, formatValue, decimalsOf, prepare, shownDigits, documentCategories, borrowedNotice } from './core.js';
 import { render, reportHeight } from './svg.js';
+import { DIAGRAMS } from './diagram.js';
 import { themeCss, webThemeCss } from './theme-css.js';
 import { isMain } from './main.js';
 import { SLUG } from './brand.js';
@@ -106,6 +107,12 @@ function chartData(spec, m) {
   const FIVE = ['最小值', '第一四分位', '中位數', '第三四分位', '最大值'];
   const data = {
     swimlane: () => ({ head: ['負責角色', '依序執行的動作'], rows: m.steps.map(s => [esc(s.owner), esc(s.label)]) }),
+    // Concept diagrams have no numbers; the table restates the structure for readers who cannot see the picture.
+    tree: () => ({ head: ['項目', '上一層'], rows: m.nodes.map((nd) => [esc(nd.label), nd.parent === null ? '—' : esc(m.nodes[nd.parent].label)]) }),
+    stages: () => ({ head: ['', ...m.stages.map(esc)], rows: m.rows.map((r) => [esc(r.label), ...r.cells.map((c) => esc(c || '—'))]) }),
+    quadrant: () => ({ head: ['象限', esc(m.x.label), esc(m.y.label), '項目'], rows: m.cells.map((c) => [esc(c.label), esc(m.x[c.x]), esc(m.y[c.y]), esc(c.items.join('、') || '—')]) }),
+    loop: () => ({ head: ['環節', '接著推動'], rows: m.nodes.map((nd, i) => [esc(nd.label), esc(m.nodes[(i + 1) % m.nodes.length].label)]) }),
+    layers: () => ({ head: ['層（由上而下）', '組成'], rows: m.layers.map((l) => [esc(l.label), esc(l.items.join('、'))]) }),
     line: () => byX(['', ...spec.series.map((s) => s.name)], spec.series.map((s) => s.values)),
     combo: () => byX(['', unit('金額', spec.amountUnit ?? m.unit), unit('比率', spec.rateUnit ?? '%')], [spec.amounts, spec.rates]),
     dumbbell: () => byLabel(spec.rows, ['', ...spec.periods], (r) => r.values),
@@ -136,7 +143,7 @@ function chartData(spec, m) {
   // A table chart already shows every number as text.
   if (!data[spec.kind]) return '';
   const { head, rows } = data[spec.kind]();
-  const numericClass = spec.kind === 'swimlane' ? '' : ' class="num"';
+  const numericClass = spec.kind === 'swimlane' || DIAGRAMS.has(spec.kind) ? '' : ' class="num"';
   const at = (point) => ['x', 'y'].filter((k) => typeof point?.[k] === 'number').map((k) => `${esc(axis[k])} ${num(point[k])}`).join('，');
   const extras = [
     ...(spec.refs ?? []).map((r) => `參考線${r.label ? `「${esc(r.label)}」` : ''}：${at(r)}`),
@@ -156,7 +163,7 @@ ${rows.map((r) => `<tr>${r.map((c, i) => (i ? `<td${numericClass}>${c}</td>` : `
 function figure(block, n, where, warnings, categoryOrder) {
   const spec = block.chart;
   let out;
-  const width = Math.round((spec.kind === 'swimlane' && block.wide ? 8.1 : 6.8) * T.slide.pxPerIn);
+  const width = Math.round(((spec.kind === 'swimlane' || DIAGRAMS.has(spec.kind)) && block.wide ? 8.1 : 6.8) * T.slide.pxPerIn);
   try { out = render(spec, { chartPx: T.screen?.type?.chart ?? 24, width, height: reportHeight(prepare(spec, { categoryOrder }), width), categoryOrder }); }
   catch (error) { throw new Error(`${where}.chart：${error.message}`); }
   const m = out.model;
