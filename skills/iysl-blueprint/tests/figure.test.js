@@ -133,3 +133,29 @@ test('報告的自畫圖由產生器放進 HTML、與圖表共用圖號，重產
   const checked = run('evals/check-report.mjs', 'report.html', 'script.md', 'report.json');
   assert.match(checked.stdout, /通過：1 節、1 張圖/, checked.stderr);
 });
+
+test('自畫圖只能用設計層的顏色：色票外的色碼、rgb()、顏色名稱、漸層與陰影都擋下，標明 palette: source 才放行', async () => {
+  const { T } = await import('../scripts/core.js');
+  const { figurePaletteCheck } = await import('../scripts/figure.js');
+  const draw = (inner) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 100">${inner}<text x="10" y="50">收件後審核</text></svg>`;
+  const where = { where: '第 1 頁自畫圖' };
+  assert.deepEqual(figurePaletteCheck(draw(`<rect width="9" height="9" fill="${T.color.tint}" stroke="rgb(26, 26, 26)"/><path fill="none" stroke="white" style="fill:currentColor"/>`), T, where), []);
+  for (const [inner, what] of [
+    ['<rect fill="#ff00aa"/>', /#ff00aa/],
+    ['<rect fill="rgb(255, 0, 170)"/>', /#ff00aa/],
+    ['<rect style="stroke: tomato"/>', /tomato/],
+    ['<stop stop-color="#0f0"/>', /#00ff00/],
+    [`<linearGradient id="g"/><rect fill="url(#g)"/>`, /漸層/],
+    [`<filter id="f"/><rect fill="${T.color.text}" filter="url(#f)"/>`, /陰影或濾鏡/],
+  ]) {
+    assert.throws(() => figurePaletteCheck(draw(inner), T, where), what, inner);
+    assert.throws(() => figurePaletteCheck(draw(inner), T, where), /"palette": "source"/, inner);
+    assert.deepEqual(figurePaletteCheck(draw(inner), T, { ...where, palette: 'source' }), []);
+  }
+  const loud = { svg: draw('<rect width="9" height="9" fill="#ff00aa"/>') };
+  await assert.rejects(build(story({ figure: loud })), /色票外/);
+  assert.equal((await build(story({ figure: loud, palette: 'source' }))).warnings.filter((w) => /色票/.test(w)).length, 0);
+  assert.throws(() => validateStory(story({ figure: loud, palette: 'brand' })), /palette/);
+  assert.throws(() => buildReport(report([{ ...drawn, figure: loud }])), /色票外/);
+  assert.match(buildReport(report([{ ...drawn, figure: loud, palette: 'source' }])).html, /ff00aa/);
+});

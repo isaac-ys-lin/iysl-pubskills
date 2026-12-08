@@ -657,7 +657,7 @@ DRAW.bullet = (m, W, H, warn) => {
     P.push(text(0, mid(cy), r.label, { fill: C.text }));
     if (r.ranges) {
       const ends = [m.axis.lo, ...r.ranges];
-      ends.slice(1).forEach((e, j) => P.push(rect(sx(ends[j]), cy - bh, sx(e) - sx(ends[j]), bh * 2, { fill: [C.grid, C.other, C.gray][j] ?? C.grid })));
+      ends.slice(1).forEach((e, j) => P.push(rect(sx(ends[j]), cy - bh, sx(e) - sx(ends[j]), bh * 2, { fill: [C.grid, PLATE ? C.tint : C.other, C.gray][j] ?? C.grid })));
     }
     if (r.actual !== null) {
       const xa = sx(Math.min(0, r.actual)), xb = sx(Math.max(0, r.actual));

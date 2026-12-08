@@ -54,7 +54,9 @@ test('工作藍延伸色經過圖表、HTML 數表與 PowerPoint 原生輸出', 
   const { color } = loadTokens();
   assert.deepEqual(color.categorical, ['#D87879', '#1F99C7', '#83963A', '#B570AF']);
   assert.deepEqual(color.ordered, ['#C4C4C4', '#959595', '#696969', '#3F3F3F', '#1A1A1A']);
-  assert.deepEqual(color.series, ['#3F3F3F', '#696969', '#959595', '#C4C4C4']);
+  assert.deepEqual(color.series, ['#1A1A1A', '#3F3F3F', '#696969', '#959595']);
+  // 「其他」 takes the next step down, so a folded series still shows on white paper.
+  assert.equal(color.other, '#C4C4C4');
   const { tableRule, ...legacy } = color;
   assert.match(themeCss({ ...loadTokens(), color: legacy }), /--cp-table-rule: #1E3A7A;/);
 

@@ -8,7 +8,7 @@ import { T, C, MARK, PLATE, FOCUS_BUDGET, SLIDE_FONT, delta, formatValue, textWi
 import { render } from './svg.js';
 import { swimlaneLayout } from './swimlane.js';
 import { DIAGRAMS, diagramScene } from './diagram.js';
-import { isFigure, figureInput, resolveFigure, figurePaletteWarnings } from './figure.js';
+import { isFigure, figureInput, resolveFigure, figurePaletteCheck } from './figure.js';
 import { svgToPng } from './png.js';
 import { isMain, rerunForMode } from './main.js';
 import { MODE } from './tokens.js';
@@ -443,8 +443,8 @@ function chart(slide, spec, area, ctx) {
 }
 
 // A figure the author drew (scripts/figure.js) keeps its proportions: scaled to fit the chart area, anchored top left like the title.
-function figure(slide, { svg, width, height }, area, ctx) {
-  for (const w of figurePaletteWarnings(svg, T)) ctx.warn(`第 ${ctx.n} 頁：${w}`);
+function figure(slide, { svg, width, height }, area, ctx, palette) {
+  for (const w of figurePaletteCheck(svg, T, { palette, where: `第 ${ctx.n} 頁自畫圖` })) ctx.warn(`第 ${ctx.n} 頁：${w}`);
   const scale = Math.min(area.w / width, area.h / height);
   slide.addImage({ data: `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`, ...position({ x: area.x, y: area.y, w: width * scale, h: height * scale }) });
 }
@@ -490,8 +490,9 @@ function snapToGrid(slide) {
   const snap = (opts, far) => {
     if (!opts || typeof opts.x !== 'number' || typeof opts.y !== 'number') return opts;
     const x = near(opts.x), y = near(opts.y), out = { ...opts, x, y };
-    if (typeof opts.w === 'number') out.w = opts.w === 0 ? 0 : Math.max(unit, far(opts.x + opts.w) - x);
-    if (typeof opts.h === 'number') out.h = opts.h === 0 ? 0 : Math.max(unit, far(opts.y + opts.h) - y);
+    if (typeof opts.w === 'number') out.w = opts.w === 0 ? 0 : Math.max(unit, far((far === up ? Math.max(x, opts.x) : opts.x) + opts.w) - x);
+    // A text box keeps at least the height it was given, even when its top edge snapped downwards.
+    if (typeof opts.h === 'number') out.h = opts.h === 0 ? 0 : Math.max(unit, far((far === up ? Math.max(y, opts.y) : opts.y) + opts.h) - y);
     return out;
   };
   for (const [key, far] of [['addText', up], ['addShape', near], ['addImage', near], ['addTable', near]]) {
@@ -627,6 +628,7 @@ export function validateStory(story) {
     if (page.type === 'evidence' && isFigure(v)) {
       check(v.kind === undefined, 'visual', '圖表填 kind，自畫圖填 figure，兩者擇一');
       check(figureInput(v.figure), 'visual.figure', '填自畫圖的 SVG 檔路徑（相對於 story.json），例如 "flow.svg"');
+      if (v.palette !== undefined) check(v.palette === 'source', 'visual.palette', '自畫圖要保留原圖配色時填 "source"，否則省略');
     } else if (page.type === 'evidence') {
       checkChart(v, 'visual');
     } else if (page.type === 'numbers' || page.type === 'summary') {
@@ -770,6 +772,7 @@ export function validateStory(story) {
           if (kinds.length > 1) check(false, `${path}.visual`, `為${nth}只在 chart（kind）、自畫圖（figure）、重點（points）與清單（items）中擇一填寫`);
         }
         if (isFigure(c)) {
+          if (c.palette !== undefined) check(c.palette === 'source', `${path}.visual.palette`, '自畫圖要保留原圖配色時填 "source"，否則省略');
           return check(figureInput(c.figure), `${path}.visual.figure`, `為${nth}填自畫圖的 SVG 檔路徑（相對於 story.json），例如 "flow.svg"`);
         }
         if (isObject(c) && c.kind !== undefined) return checkChart(c, `${path}.visual`, nth);
@@ -889,7 +892,7 @@ LAYOUT.evidence = (slide, ctx) => {
   if (MODE === 'read' && !page.takeaway && !page.points?.length && !page.note) ctx.warn(`第 ${ctx.n} 頁右欄空白：閱讀版的 evidence 要有 takeaway 或 points。`);
   const area = { x: M.x, y: top, w: side ? T.chartArea.evidence.width : T.chartArea.evidenceNoNote.width, h: Math.max(0, end - top) };
   if (area.h > 0) {
-    if (isFigure(page.visual)) figure(slide, page.visual.figure, area, ctx);
+    if (isFigure(page.visual)) figure(slide, page.visual.figure, area, ctx, page.visual.palette);
     else if (page.visual) chart(slide, page.visual, area, ctx);
   }
   if (!side) return;
@@ -1381,7 +1384,7 @@ LAYOUT.panels = (slide, ctx) => {
       if (v.kind === 'table' && v.rows.length > CAP.tableRows) ctx.warn(`第 ${ctx.n} 頁第 ${j + 1} 格表格是 ${v.rows.length} 列，規格是至多 ${CAP.tableRows} 列：刪列，或把這張表移到 evidence 頁。`);
       if (area.h > 0) chart(slide, v, area, { ...ctx, model: cell.model });
     } else if (isFigure(v)) {
-      if (area.h > 0) figure(slide, v.figure, area, ctx);
+      if (area.h > 0) figure(slide, v.figure, area, ctx, v.palette);
     } else if (isObject(v) && Array.isArray(v.points)) {
       let py = y;
       const leadPx = MODE === 'read' ? LABEL : B;

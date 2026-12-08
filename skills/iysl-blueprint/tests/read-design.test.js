@@ -51,7 +51,7 @@ test('閱讀設計層：字級、上下邊界與新字級鍵只在閱讀模式�
   const read = child(code, 'read');
   // The work layer states its own read sizes and margins under "read"; they win over design/read.json.
   assert.deepEqual({ ...read, margin: undefined, capacity: undefined }, { title: 40, body: 28, label: 20, chart: 20, source: 20, minimum: 20, margin: undefined, capacity: undefined });
-  assert.deepEqual(read.margin, { ...present.margin, top: 44, bottom: 40, ledeGap: 40, takeawayGap: 40 });
+  assert.deepEqual(read.margin, { ...present.margin, top: 44, bottom: 40, ledeGap: 48, takeawayGap: 48 });
   assert.deepEqual(read.margin, { ...present.margin, ...present.read.margin });
   // A layer without a "read" block keeps the shared design/read.json sizes and margins.
   const blue = JSON.parse(readFileSync(path.join(root, 'design/tokens.blue.json'), 'utf8'));

@@ -53,6 +53,24 @@ export function hueSpread(labs) {
   return 360 - Math.max(...gaps);
 }
 
+// APCA lightness contrast (Lc), constants from APCA-W3 0.1.9: https://github.com/Myndex/apca-w3
+export function apca(text, background) {
+  const y = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.4);
+    const lum = 0.2126729 * r + 0.7151522 * g + 0.0721750 * b;
+    return lum > 0.022 ? lum : lum + (0.022 - lum) ** 1.414;
+  };
+  const txt = y(text), bg = y(background);
+  if (Math.abs(bg - txt) < 0.0005) return 0;
+  if (bg > txt) { const c = (bg ** 0.56 - txt ** 0.57) * 1.14; return c < 0.1 ? 0 : (c - 0.027) * 100; }
+  const c = (bg ** 0.65 - txt ** 0.62) * 1.14;
+  return c > -0.1 ? 0 : (c + 0.027) * 100;
+}
+
+// Roles that may carry hue on a key-plate layer: the spot color, the opt-in category hues and the two signals.
+const CHROMATIC_ROLES = new Set(['focus', 'categorical', 'better', 'worse']);
+const NEUTRAL = 0.015;
+
 export function checkDesign(design) {
   const failures = [], warnings = [];
   let checks = 0;
@@ -107,6 +125,48 @@ export function checkDesign(design) {
     minimum(label, measured, limit, advice);
     if (measured >= limit && measured < standard) warnings.push(`${label} ${measured.toFixed(2)} 低於一般門檻 ${standard}：${advice}`);
   };
+  if (c.ladder) {
+    // The ladder is the layer's whole neutral vocabulary: named steps, neutral, evenly spaced in OKLab lightness,
+    // each one usable under a label. Every role outside the chromatic ones must be a step of it, or paper.
+    const steps = Object.entries(c.ladder);
+    checks++;
+    if (steps.length < 3 || steps.length > 7) failures.push(`color.ladder 有 ${steps.length} 階（要求 3–7 階）：灰階是有名字的少數幾階，不是連續色帶。`);
+    steps.forEach(([name, value]) => validHex(`color.ladder.${name}`, value));
+    if (failures.length) return { failures, warnings, checks };
+    const light = steps.map(([, value]) => oklab(value));
+    const gaps = light.slice(1).map((lab, i) => lab[0] - light[i][0]), mean = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+    steps.forEach(([name, value], i) => {
+      checks += 2;
+      const chroma = Math.hypot(light[i][1], light[i][2]);
+      if (chroma > NEUTRAL) failures.push(`color.ladder.${name} ${value} 的 OKLab 彩度 ${chroma.toFixed(3)} 超過 ${NEUTRAL}：灰階不帶色相。`);
+      const label = Math.max(contrast(value, c.onDark[0]), contrast(value, c.text));
+      if (label < 4.5) failures.push(`color.ladder.${name} ${value} 上的標籤對比最高 ${label.toFixed(2)}（門檻 ≥ 4.5）：這一階放不了字，調整明度或拿掉。`);
+      if (!i) return;
+      checks++;
+      if (gaps[i - 1] <= 0) failures.push(`color.ladder.${name} 沒有比前一階亮：灰階由深到淺排列。`);
+      else if (Math.abs(gaps[i - 1] - mean) > 0.005) failures.push(`color.ladder ${steps[i - 1][0]} → ${name} 的 OKLab 明度差 ${gaps[i - 1].toFixed(4)}，偏離平均 ${mean.toFixed(4)} 超過 0.005：各階要等距。`);
+    });
+    const onLadder = new Set([...steps.map(([, value]) => value.toLowerCase()), c.onDark[0].toLowerCase()]);
+    for (const [role, value] of Object.entries(c)) {
+      if (role === 'ladder' || CHROMATIC_ROLES.has(role)) continue;
+      for (const [i, color] of [value].flat().entries()) {
+        checks++;
+        if (typeof color !== 'string' || !onLadder.has(color.toLowerCase())) {
+          failures.push(`color.${role}${Array.isArray(value) ? `[${i}]` : ''} ${color} 不在灰階上：結構與資料的中性色只能取 color.ladder 的某一階或紙白。`);
+        }
+      }
+    }
+    checks++;
+    const [, fa, fb] = oklab(c.focus);
+    if (Math.hypot(fa, fb) <= 0.05) failures.push(`color.focus ${c.focus} 幾乎沒有彩度：專色要和灰階一眼分得開。`);
+    // APCA Lc on paper and on the wash tint, where the layer states thresholds: body text reads at a glance, the rest at 24 px and up.
+    for (const [role, limit] of Object.entries(design.colorChecks?.apca ?? {})) {
+      if (!c[role] || !Number.isFinite(limit)) { failFormat(`colorChecks.apca.${role}`, limit, '既有顏色角色與 Lc 門檻數字', '改成 text、textSecondary 或 focus 等角色'); continue; }
+      for (const [name, surface] of [['紙面', c.onDark[0]], ['tint', c.tint]]) {
+        minimum(`color.${role} ${c[role]} 在${name}的 APCA Lc`, Math.abs(apca(c[role], surface)), limit, '加深這個角色，或換到灰階上更深的一階', false, 1);
+      }
+    }
+  }
   if (design.colorChecks?.neutralInk) {
     for (const role of ['text', 'textSecondary', 'title', 'cover', 'mark', 'tableRule']) {
       if (!c[role]) continue;
@@ -141,7 +201,7 @@ export function checkDesign(design) {
     minimum(`color.textSecondary ${c.textSecondary} 在 sectionPaper ${c.sectionPaper} 上對比`, contrast(c.textSecondary, c.sectionPaper), 4.5, '拉開次要文字與 sectionPaper 的亮度差');
   }
 
-  const fills = [['focus', c.focus], ...c.categorical.map((v, i) => [`categorical[${i}]`, v]), ...c.ordered.map((v, i) => [`ordered[${i}]`, v]), ['other', c.other], ['tint', c.tint]];
+  const fills = [['focus', c.focus], ...c.categorical.map((v, i) => [`categorical[${i}]`, v]), ...c.ordered.map((v, i) => [`ordered[${i}]`, v]), ...(c.series ?? []).map((v, i) => [`series[${i}]`, v]), ['other', c.other], ['tint', c.tint]];
   for (const [key, fill] of fills) {
     const ink = textOn(fill, design);
     minimum(`color.${key} ${fill} 的標籤字色 ${ink} 對比`, contrast(fill, ink), 4.5, '調整 textOnFill 的字色；必要時拉開填色與文字的亮度差');
@@ -182,10 +242,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const design = loadTokens(args.find(arg => arg !== '--apca'));
     const { failures, warnings, checks } = checkDesign(design);
     if (args.includes('--apca') && !failures.length) {
-      const { calcAPCA } = await import('apca-w3');
       for (const role of ['title', 'text', 'textSecondary', 'focus']) {
         const ink = design.color[role];
-        if (ink) console.log(`APCA ${role} / paper: Lc ${Number(calcAPCA(ink, design.color.onDark[0])).toFixed(1)}`);
+        if (ink) console.log(`APCA ${role} / paper: Lc ${apca(ink, design.color.onDark[0]).toFixed(1)}`);
       }
     }
     warnings.forEach((message) => console.log(`警告：${message}`));

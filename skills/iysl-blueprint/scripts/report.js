@@ -9,7 +9,7 @@ import { DIAGRAMS } from './diagram.js';
 import { themeCss, webThemeCss } from './theme-css.js';
 import { isMain } from './main.js';
 import { SLUG } from './brand.js';
-import { figureInput, resolveFigure, figurePaletteWarnings } from './figure.js';
+import { figureInput, resolveFigure, figurePaletteCheck } from './figure.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const MISSING = '<span class="missing">未提供</span>';
@@ -53,7 +53,8 @@ function validate(report) {
       if (['text', 'callout', 'missing'].includes(b.type)) str(b.text, `${q}.text`);
       if (b.type === 'chart') { str(b.title, `${q}.title`); need(typeof b.chart === 'string' || isObject(b.chart), `${q}.chart`, '填圖表 JSON 路徑或圖表物件'); }
       if (b.type === 'table') { list(b.columns, `${q}.columns`); list(b.rows, `${q}.rows`); b.columns.forEach((c, k) => str(c?.name, `${q}.columns[${k}].name`)); }
-      if (b.type === 'figure') { str(b.title, `${q}.title`); str(b.source, `${q}.source`); need(figureInput(b.figure), `${q}.figure`, '填自畫圖的 SVG 檔路徑（相對於 report.json），例如 "flow.svg"'); }
+      if (b.type === 'figure') { str(b.title, `${q}.title`); str(b.source, `${q}.source`); need(figureInput(b.figure), `${q}.figure`, '填自畫圖的 SVG 檔路徑（相對於 report.json），例如 "flow.svg"');
+        if (b.palette !== undefined) need(b.palette === 'source', `${q}.palette`, '自畫圖要保留原圖配色時填 "source"，否則省略'); }
       if (['chart', 'table', 'figure'].includes(b.type)) {
         if (b.wide != null) need(typeof b.wide === 'boolean', `${q}.wide`, '填 true 或 false');
         for (const key of b.type === 'table' ? ['note', 'source'] : ['note']) if (b[key] != null) str(b[key], `${q}.${key}`);
@@ -245,7 +246,7 @@ function block(b, n, where, warnings, categoryOrder) {
     case 'missing': return `<p class="missing">未提供：${esc(b.text)}</p>`;
     case 'chart': return figure(b, n, where, warnings, categoryOrder);
     case 'figure':
-      warnings.push(...figurePaletteWarnings(b.figure.svg, T).map(w => `${where}：${w}`));
+      warnings.push(...figurePaletteCheck(b.figure.svg, T, { palette: b.palette, where: `${where} 的自畫圖` }).map(w => `${where}：${w}`));
       return drawn(b, n);
     case 'table': return table(b, n, where, warnings);
     case 'compare': return compare(b);

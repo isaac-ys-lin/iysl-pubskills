@@ -50,18 +50,39 @@ export function cleanFigure(source, path = 'figure') {
   return { svg, width, height };
 }
 
-// An imported figure may legitimately carry its source colors. Report literal SVG paint outside
-// the active ink palette for visual review; leave the author's diagram intact.
+// What a figure paints outside the active layer: colors that are not in its palette (hex, rgb() or a color name),
+// gradients, and shadows or other filters. Layers without a mark role predate the rule and are not checked.
+// A key-plate layer refuses these (figurePaletteCheck); a figure that must keep its source colors says "palette": "source".
+const PAINT = 'fill|stroke|stop-color|flood-color|color';
+const KEYWORDS = new Set(['none', 'currentcolor', 'transparent', 'inherit', 'context-fill', 'context-stroke']);
+const NAMED = { white: '#ffffff', black: '#000000' };
 export function figurePaletteWarnings(svg, design) {
   if (!design.color.mark) return [];
-  const allowed = new Set(Object.values(design.color).flat().map(v => String(v).toLowerCase()));
+  const allowed = new Set(Object.values(design.color).flat().flatMap((v) => (v && typeof v === 'object' ? Object.values(v) : [v])).map((v) => String(v).toLowerCase()));
   const unknown = new Set();
-  for (const match of svg.matchAll(/(?:\b(?:fill|stroke)\s*=\s*["']|\b(?:fill|stroke)\s*:\s*)(#[a-f\d]{6}|#[a-f\d]{3})(?![a-f\d])/gi)) {
-    let color = match[1].toLowerCase();
-    if (color.length === 4) color = '#' + [...color.slice(1)].map(c => c + c).join('');
+  const hex = (r, g, b) => '#' + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  for (const match of svg.matchAll(new RegExp(`(?:\\b(?:${PAINT})\\s*=\\s*["']|\\b(?:${PAINT})\\s*:)\\s*([^"';]+)`, 'gi'))) {
+    let color = match[1].trim().toLowerCase();
+    if (KEYWORDS.has(color) || color.startsWith('url(')) continue;
+    const rgb = color.match(/^rgba?\(\s*([\d.]+%?)[\s,]+([\d.]+%?)[\s,]+([\d.]+%?)/);
+    if (rgb) color = hex(...rgb.slice(1).map((v) => (v.endsWith('%') ? parseFloat(v) * 2.55 : parseFloat(v))));
+    else if (/^#[a-f\d]{3}$/.test(color)) color = '#' + [...color.slice(1)].map((c) => c + c).join('');
+    else color = NAMED[color] ?? color;
     if (!allowed.has(color)) unknown.add(color);
   }
-  return unknown.size ? [`自畫圖使用色票外的填色或線色 ${[...unknown].join('、')}；核對來源或改用設計層角色色。`] : [];
+  const out = unknown.size ? [`自畫圖使用色票外的填色或線色 ${[...unknown].join('、')}；核對來源或改用設計層角色色。`] : [];
+  if (!design.color.ladder) return out;
+  if (/<(?:linear|radial)Gradient\b/i.test(svg)) out.push('自畫圖使用漸層；改用色票裡的單一填色。');
+  if (/<filter\b|\bfilter\s*[=:]|drop-shadow/i.test(svg)) out.push('自畫圖使用陰影或濾鏡；拿掉後用留白與線條分層。');
+  return out;
+}
+
+// Key-plate layers stop the build on those findings, so a pasted diagram cannot bring a second palette into the deck.
+export function figurePaletteCheck(svg, design, { palette, where }) {
+  if (palette === 'source') return [];
+  const found = figurePaletteWarnings(svg, design);
+  if (found.length && design.color.ladder) throw new Error(`${where}：${found.join('')}確定要保留原圖配色時，加上 "palette": "source"。`);
+  return found;
 }
 
 // Every piece of text in the figure, one <text> per line; <tspan> pieces stay joined so a split number still reads as one.

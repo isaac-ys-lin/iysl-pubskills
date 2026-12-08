@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { BRAND, ENV } from './brand.js';
 
@@ -14,8 +14,29 @@ export const MODE = mode;
 const PRINT = { paper: '#fff', margin: { top: 12, right: 14, bottom: 15, left: 22, indent: 28, gutter: 11 },
   type: { body: 12, leading: 18, heading: 24, sub: 14, small: 10, cover: 30, summary: 16 } };
 
+// Which settings does the code actually read? With <BRAND>_TOKENS_TRACE=file every leaf a process reads is appended to that
+// file when it exits; tests/tokens-live.test.js runs the builders this way and fails on a setting nothing reads.
+const TRACE = process.env[`${ENV}_TOKENS_TRACE`];
+const read = new Set();
+if (TRACE) process.on('exit', () => appendFileSync(TRACE, [...read].join('\n') + '\n'));
+function traced(value, path) {
+  if (value === null || typeof value !== 'object') return value;
+  return new Proxy(value, { get(target, key) {
+    const child = target[key];
+    if (typeof key !== 'string' || !Object.hasOwn(target, key)) return child;
+    const at = Array.isArray(target) ? path : path ? `${path}.${key}` : key;
+    if (child === null || typeof child !== 'object') read.add(at);
+    return traced(child, at);
+  } });
+}
+
 // Explicit and environment paths follow cwd; the default follows this module.
-export function loadTokens(path = process.env[`${ENV}_TOKENS`] || fileURLToPath(new URL('../design/tokens.json', import.meta.url))) {
+export function loadTokens(path) {
+  const tokens = load(path);
+  return TRACE ? traced(tokens, '') : tokens;
+}
+
+function load(path = process.env[`${ENV}_TOKENS`] || fileURLToPath(new URL('../design/tokens.json', import.meta.url))) {
   let tokens;
   try {
     tokens = JSON.parse(readFileSync(path, 'utf8'));

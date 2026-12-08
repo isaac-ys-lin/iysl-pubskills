@@ -141,8 +141,8 @@ test('高階主管混合模式：present 支援雙層重點、panels（含 figur
   };
   const manuscript = '總保費 600 億，去年 500 億（成長 20%），新契約 120 萬件。新單 97%、舊單 3%。收件 12 件，審核後剩 8 件。2027 年三線延伸。';
   const checked = await check(story, manuscript, { baseDir: fixtures });
-  assert.equal(checked.warnings.length, 1);
-  assert.match(checked.warnings[0], /第 3 頁：自畫圖使用色票外的填色或線色 #555555/);
+  // The fixture figure is drawn in the layer's own gray; a color from outside the palette now stops the build (tests/figure.test.js).
+  assert.deepEqual(checked.warnings, []);
   const zip = await JSZip.loadAsync(checked.buffer);
   for (let n = 1; n <= 4; n++) {
     const xml = await zip.file(`ppt/slides/slide${n}.xml`).async('string');
