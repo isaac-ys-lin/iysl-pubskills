@@ -8,6 +8,12 @@ export const T = tokens;
 export const C = tokens.color;
 // Unaccented data marks. Layers predating this role retain their original series color.
 export const MARK = C.mark ?? C.focus;
+// Key-plate layers state a named gray ladder: structure and data stay neutral, and the focus color is a spot color with a budget.
+// Layers without one keep every earlier rule, so their output does not move.
+export const PLATE = Boolean(C.ladder);
+// Several marks stressed at once take the darkest ink, so the spot color stays on at most a couple of marks per page.
+export const EMPHASIS = C.emphasis ?? C.focus;
+export const FOCUS_BUDGET = tokens.budget?.focusPerPage ?? Infinity;
 export const FONT_FAMILY = [...tokens.font.latin, ...tokens.font.cjk, 'sans-serif']
   .map((f) => (f.includes(' ') ? `'${f}'` : f)).join(', ');
 // Inside PowerPoint every run uses one font, font.slide in the design layer. The default, Microsoft JhengHei,
@@ -102,26 +108,30 @@ export function documentCategories(visuals) {
   return seen;
 }
 
-export function categoryLimit() {
+// Categories are told apart by gray steps and direct labels where the layer states color.series; a chart asks for hues with
+// "palette": "hue". Layers without color.series always use the hues.
+const palette = (hue) => (!hue && C.series) || C.categorical;
+
+export function categoryLimit(hue) {
   if (!Array.isArray(C.categorical) || C.categorical.length < 1) throw new Error('color.categorical 長度不足：至少需要 1 色');
   if (!Number.isInteger(tokens.categoryRules.maxCategorical) || tokens.categoryRules.maxCategorical < 1) throw new Error('categoryRules.maxCategorical 必須是至少 1 的整數');
-  return Math.min(tokens.categoryRules.maxCategorical, C.categorical.length);
+  return Math.min(tokens.categoryRules.maxCategorical, palette(hue).length);
 }
 
-export function categoryColors(names, { order } = {}) {
-  const limit = categoryLimit();
+export function categoryColors(names, { order, hue = false } = {}) {
+  const limit = categoryLimit(hue), swatches = palette(hue);
   const ranked = [...(order ?? []), ...names].filter((n, i, all) => n !== OTHER && all.indexOf(n) === i);
   const local = names.filter((n, i) => n !== OTHER && names.indexOf(n) === i).sort((a, b) => ranked.indexOf(a) - ranked.indexOf(b));
   const kept = local.slice(0, limit), folded = local.slice(limit);
   const colors = new Map(), used = new Set(), borrowed = [];
   for (const name of kept) {
     const i = ranked.indexOf(name);
-    if (i < limit) { colors.set(name, C.categorical[i]); used.add(i); } else borrowed.push(name);
+    if (i < limit) { colors.set(name, swatches[i]); used.add(i); } else borrowed.push(name);
   }
   for (const name of borrowed) {
     let slot = ranked.indexOf(name) % limit;
     while (used.has(slot)) slot = (slot + 1) % limit;
-    colors.set(name, C.categorical[slot]);
+    colors.set(name, swatches[slot]);
     used.add(slot);
   }
   if (folded.length || names.includes(OTHER)) colors.set(OTHER, C.other);
@@ -238,7 +248,18 @@ export function prepare(spec, opts = {}) {
     kind: spec.kind, unit: spec.unit ?? null, period: spec.period ?? null, source: spec.source ?? null,
     digits: spec.digits ?? 0, better: spec.better ?? tokens.delta.better.default, missing: [], warnings: [],
   };
-  return fn(spec, model, opts);
+  need(spec.palette === undefined || ['ink', 'hue'].includes(spec.palette), '圖表的 palette 只能是 ink 或 hue');
+  const built = fn(spec, model, opts);
+  built.focusSlots = focusSlots(built);
+  if (built.focusSlots > FOCUS_BUDGET) built.warnings.push(`focus 標了 ${built.focusSlots} 處，上限 ${FOCUS_BUDGET} 處：只留最該看的一兩處，其餘交給標籤文字。`);
+  return built;
+}
+
+// How many places a chart stresses. A matrix stresses one quadrant however many points sit in it.
+function focusSlots(m) {
+  if (m.kind === 'matrix') return m.priority ? 1 : 0;
+  const marks = Object.values(m).filter(Array.isArray).flat().filter((o) => o && typeof o === 'object' && o.focus === true).length;
+  return marks + (Number.isInteger(m.focus) ? 1 : 0);
 }
 
 KINDS.swimlane = (spec, model) => {
@@ -285,7 +306,7 @@ function series(spec, m, opts, tickCount) {
   m.x = spec.x;
   m.axis = niceTicks(Math.min(0, ...all), Math.max(...all), tickCount);
   const single = spec.series.length === 1;
-  const cats = spec.focus || single || spec.kind === 'multiples' ? null : categoryColors(spec.series.map((s) => s.name), { order: opts.categoryOrder });
+  const cats = spec.focus || single || spec.kind === 'multiples' ? null : categoryColors(spec.series.map((s) => s.name), { order: opts.categoryOrder, hue: spec.palette === 'hue' });
   if (cats?.folded.length) m.warnings.push(`沒有 focus 的系列超過 ${categoryLimit()} 條，「${cats.folded.join('、')}」改用「其他」的灰`);
   if (spec.focus && !spec.series.some((s) => s.name === spec.focus)) m.warnings.push(`focus「${spec.focus}」不在資料裡`);
   m.series = spec.series.map((s) => {
@@ -323,6 +344,8 @@ function pairs(spec, m, { fromZero = false } = {}) {
   m.periods = spec.periods;
   m.colors = [C.ordered[0], C.ordered.at(-1)];
   m.rows = [];
+  // A slope chart can stress the one line its claim names. Earlier layers ignored the field, so only key-plate layers read it.
+  const focus = PLATE && spec.kind === 'slope' && typeof spec.focus === 'string' ? spec.focus : undefined;
   for (const r of spec.rows) {
     need(typeof r.label === 'string' && Array.isArray(r.values) && r.values.length === 2 && r.values.every(numOrNull),
       `${spec.kind} 的資料格式不對：${JSON.stringify(r)}`);
@@ -332,8 +355,10 @@ function pairs(spec, m, { fromZero = false } = {}) {
     m.rows.push({
       label: r.label, values: r.values, texts: r.values.map(fmt(m)),
       delta: delta(r.values[0], r.values[1], { better: m.better, digits: m.digits }),
+      ...(focus === undefined ? {} : { focus: r.label === focus }),
     });
   }
+  if (focus !== undefined && !m.rows.some((r) => r.focus)) m.warnings.push(`focus「${focus}」不在資料裡`);
   const all = m.rows.flatMap((r) => r.values).filter(isNum);
   need(all.length, `${spec.kind} 沒有任何數值`);
   m.axis = niceTicks(Math.min(fromZero ? 0 : Infinity, ...all), Math.max(...all), 4);
@@ -345,7 +370,7 @@ KINDS.slope = (spec, m) => pairs(spec, m);
 KINDS.share = (spec, m, opts) => {
   need(Array.isArray(spec.categories) && spec.categories.length, `${spec.kind} 需要 categories`);
   need(Array.isArray(spec.rows) && spec.rows.length, `${spec.kind} 需要 rows`);
-  const { colors, folded } = categoryColors(spec.categories, { order: opts.categoryOrder });
+  const { colors, folded } = categoryColors(spec.categories, { order: opts.categoryOrder, hue: spec.palette === 'hue' });
   if (folded.length) m.warnings.push(`超過 ${categoryLimit()} 類，「${folded.join('、')}」併入「其他」`);
   const ranked = [...(opts.categoryOrder ?? []), ...spec.categories];
   const kept = spec.categories.filter((c) => c !== OTHER && colors.has(c)).sort((a, b) => ranked.indexOf(a) - ranked.indexOf(b));
@@ -621,7 +646,7 @@ KINDS.grouped = (spec, m, opts) => {
   need(new Set(spec.series.map((s) => s.name)).size === spec.series.length, 'grouped 的系列名稱不可重複');
   m.seriesRole = spec.seriesRole ?? 'ordered';
   m.x = spec.x;
-  const cats = m.seriesRole === 'categorical' ? categoryColors(spec.series.map((s) => s.name), { order: opts.categoryOrder }) : null;
+  const cats = m.seriesRole === 'categorical' ? categoryColors(spec.series.map((s) => s.name), { order: opts.categoryOrder, hue: spec.palette === 'hue' }) : null;
   if (cats?.folded.length) m.warnings.push(`系列超過 ${categoryLimit()} 色，「${cats.folded.join('、')}」改用灰色`);
   m.series = spec.series.map((s, j) => {
     need(typeof s.name === 'string' && Array.isArray(s.values) && s.values.length === m.x.length && s.values.every(numOrNull), `grouped 的系列「${s.name}」長度或數值不對`);
@@ -695,7 +720,7 @@ KINDS.waffle = (spec, m, opts) => {
     m.warnings.push('類別缺值，無法計算完整的 100 格');
     return m;
   }
-  const { colors, folded } = categoryColors(spec.categories, { order: opts.categoryOrder });
+  const { colors, folded } = categoryColors(spec.categories, { order: opts.categoryOrder, hue: spec.palette === 'hue' });
   if (folded.length) m.warnings.push(`超過 ${categoryLimit()} 類，「${folded.join('、')}」併入「其他」`);
   const ranked = [...(opts.categoryOrder ?? []), ...spec.categories];
   const names = [...spec.categories.filter((c) => c !== OTHER && colors.has(c)).sort((a, b) => ranked.indexOf(a) - ranked.indexOf(b)), ...(colors.has(OTHER) ? [OTHER] : [])];
@@ -719,7 +744,7 @@ KINDS.mekko = (spec, m, opts) => {
   need(Array.isArray(spec.categories) && spec.categories.length && spec.categories.every((c) => typeof c === 'string'), 'mekko 需要 categories');
   need(new Set(spec.categories).size === spec.categories.length, 'mekko 的類別名稱不可重複');
   need(Array.isArray(spec.rows) && spec.rows.length, 'mekko 需要 rows');
-  const { colors, folded } = categoryColors(spec.categories, { order: opts.categoryOrder });
+  const { colors, folded } = categoryColors(spec.categories, { order: opts.categoryOrder, hue: spec.palette === 'hue' });
   if (folded.length) m.warnings.push(`超過 ${categoryLimit()} 類，「${folded.join('、')}」併入「其他」`);
   const ranked = [...(opts.categoryOrder ?? []), ...spec.categories];
   const names = [...spec.categories.filter((c) => c !== OTHER && colors.has(c)).sort((a, b) => ranked.indexOf(a) - ranked.indexOf(b)), ...(colors.has(OTHER) ? [OTHER] : [])];
@@ -768,7 +793,8 @@ KINDS.pareto = (spec, m) => {
     r.cumulativeText = `累積 ${formatValue(r.cumulative * 100, { digits: m.digits, suffix: '%' })}`;
     if (m.crossing < 0 && r.cumulative >= m.threshold) m.crossing = i;
   });
-  m.rows.forEach((r, i) => { r.color = i <= m.crossing ? C.focus : C.gray; });
+  // The vital few are several bars at once: they take the emphasis ink, and the threshold label carries the spot color.
+  m.rows.forEach((r, i) => { r.color = i <= m.crossing ? EMPHASIS : C.gray; });
   m.thresholdText = formatValue(m.threshold * 100, { digits: m.digits, suffix: '%' });
   m.axis = niceTicks(0, m.rows[0].value, 4);
   return m;
@@ -780,7 +806,7 @@ KINDS.contrib = (spec, m, opts) => {
   need(new Set(spec.parts).size === spec.parts.length && !spec.parts.includes(OTHER), `contrib 的 parts 名稱不可重複，也不可用「${OTHER}」`);
   need(Array.isArray(spec.rows) && spec.rows.length, 'contrib 需要 rows');
   need(spec.net === undefined || typeof spec.net === 'boolean', 'contrib 的 net 只能是 true 或 false');
-  const cats = categoryColors(spec.parts, { order: opts.categoryOrder });
+  const cats = categoryColors(spec.parts, { order: opts.categoryOrder, hue: spec.palette === 'hue' });
   if (cats.folded.length) m.warnings.push(`parts 超過 ${categoryLimit()} 色，「${cats.folded.join('、')}」改用灰色`);
   m.parts = spec.parts.map((name) => {
     const color = cats.colors.get(name) ?? C.other;
@@ -819,7 +845,7 @@ KINDS.tornado = (spec, m) => {
       if (r.high === null) m.missing.push(`${r.label}／高情境`);
       return [];
     }
-    const colorOf = (v, role) => spec.better === undefined ? (role === 'high' ? C.focus : C.gray)
+    const colorOf = (v, role) => spec.better === undefined ? (role === 'high' ? EMPHASIS : C.gray)
       : v === m.base ? C.gray : (v > m.base) === (m.better !== 'lower') ? C.better : C.worse;
     return [{ label: r.label, low: r.low, high: r.high, lowText: fmt(m)(r.low), highText: fmt(m)(r.high),
       lowColor: colorOf(r.low, 'low'), highColor: colorOf(r.high, 'high'), impact: Math.abs(r.high - r.low) }];

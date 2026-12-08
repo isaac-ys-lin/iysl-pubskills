@@ -6,6 +6,8 @@ import { SLUG } from './brand.js';
 
 function cssParts(tokens) {
   const c = tokens.color;
+  // Key-plate layers (a named gray ladder) keep structure neutral, drop shadows, and leave out rules nothing uses.
+  const plate = Boolean(c.ladder);
   const font = [...tokens.font.latin, ...tokens.font.cjk].map((name) => `"${name}"`).join(', ');
   // Explicit screen sizes are CSS px; legacy layers keep the original slide-size calculation.
   const screen = tokens.screen?.type;
@@ -26,9 +28,9 @@ function cssParts(tokens) {
   --cp-structure: ${c.mark ?? c.focus};
   --cp-table-rule: ${c.tableRule ?? c.focus};
   --cp-tint: ${c.tint};
-  --cp-surface-warm: ${c.surfaceWarm ?? c.tint};
+${plate ? '' : `  --cp-surface-warm: ${c.surfaceWarm ?? c.tint};
   --cp-accent-warm: ${c.accentWarm ?? c.focus};
-  --cp-context: ${c.gray};
+`}  --cp-context: ${c.gray};
   --cp-font: ${font}, sans-serif;
   --cp-body: ${body}px;
   --cp-small: ${screen?.small ?? tokens.type.label.px / 2}px;
@@ -37,7 +39,7 @@ function cssParts(tokens) {
   --cp-display: ${screen?.display ?? tokens.type.display.px / 2}px;
 }
 * { box-sizing: border-box; }
-html { color: var(--cp-ink); background: var(--cp-paper); font-family: var(--cp-font); font-size: var(--cp-body); line-height: 1.65; }
+html { color: var(--cp-ink); background: var(--cp-paper); font-family: var(--cp-font); font-size: var(--cp-body); line-height: 1.65;${plate && tokens.font.numerals === 'tabular' ? ' font-variant-numeric: tabular-nums;' : ''} }
 body { margin: 0 auto; padding: 0 24px 72px; max-width: 940px; overflow-wrap: anywhere; }
 main, article, section { min-width: 0; }
 h1, h2, h3, p { margin-top: 0; }
@@ -46,9 +48,9 @@ h1 { font-size: clamp(32px, 7vw, var(--cp-display)); letter-spacing: -.035em; }
 h2 { font-size: var(--cp-title-size); letter-spacing: -.02em; }
 h3 { font-size: var(--cp-sub); }
 p, li { max-width: 72ch; }
-a { color: var(--cp-accent); text-underline-offset: .16em; }
+a { color: var(--cp-${plate ? 'ink' : 'accent'}); text-underline-offset: .16em; }
 .report-cover h1 { color: var(--cp-cover); font-family: var(--cp-display-font); }
-.report-cover { padding: 72px 0 64px; border-bottom: 3px solid var(--cp-structure); }
+.report-cover { padding: 72px 0 64px; border-bottom: ${plate ? tokens.stroke.strong : 3}px solid var(--cp-structure); }
 .eyebrow { color: var(--cp-structure); font-size: var(--cp-small); font-weight: 700; letter-spacing: .08em; }
 .report-cover > p:not(:first-child) { font-size: var(--cp-sub); }
 .cover-meta { display: flex; flex-wrap: wrap; gap: 10px 28px; margin-top: 40px; color: var(--cp-muted); font-size: var(--cp-small); }
@@ -79,12 +81,12 @@ figcaption, .sources, .exhibit-note { margin-top: 10px; color: var(--cp-muted); 
 .chart-data table { color: var(--cp-ink); font-size: var(--cp-small); }
 .chart-data th, .chart-data td { padding: 6px 10px; }
 .chart-data p { margin: 8px 0 0; }
-.chart-focus { fill: var(--cp-accent); stroke: var(--cp-accent); }
+${plate ? '.table-scroll { max-width: 100%; overflow-x: auto; }' : `.chart-focus { fill: var(--cp-accent); stroke: var(--cp-accent); }
 .chart-muted { fill: var(--cp-context); stroke: var(--cp-context); }
 .chart-grid { stroke: var(--cp-line); }
 .chart-text { fill: var(--cp-ink); }
 .chart-subtle { fill: var(--cp-muted); }
-.table-scroll { max-width: 100%; overflow-x: auto; box-shadow: inset -12px 0 10px -12px var(--cp-structure); }
+.table-scroll { max-width: 100%; overflow-x: auto; box-shadow: inset -12px 0 10px -12px var(--cp-structure); }`}
 table { width: 100%; border-collapse: collapse; text-align: left; font-variant-numeric: tabular-nums; }
 caption { text-align: left; }
 th, td { padding: 11px 14px; border-bottom: 1px solid var(--cp-line); vertical-align: top; }
@@ -132,7 +134,7 @@ tr.total > * { border-top: 1px solid var(--cp-ink); }
     --cp-print-body: ${pt.body}pt; --cp-print-leading: ${pt.leading}pt; --cp-print-heading: ${pt.heading}pt;
     --cp-print-sub: ${pt.sub}pt; --cp-print-small: ${pt.small}pt; --cp-print-cover: ${pt.cover}pt; --cp-print-summary: ${pt.summary}pt;
   }
-  html { background: #fff; font-size: var(--cp-print-body); line-height: var(--cp-print-leading); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  html { background: ${tokens.print.paper}; font-size: var(--cp-print-body); line-height: var(--cp-print-leading); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   html[data-paper="clay"] { background: var(--cp-paper); }
   html[data-paper="clay"] body { page: clay; }
   html[data-size="letter"] body { page: letter; }
@@ -201,7 +203,7 @@ export function themeCss(tokens = loadTokens()) {
 // Web layout: the report's screen rules without print, plus a hero in the cover's style. Text keeps the 72ch measure; figures and tables use the full column.
 export function webThemeCss(tokens = loadTokens()) {
   return `${cssParts(tokens).screenCss}
-[data-layout="web"] .web-hero { padding: 72px 0 40px; border-bottom: 3px solid var(--cp-structure); }
+[data-layout="web"] .web-hero { padding: 72px 0 40px; border-bottom: ${tokens.color.ladder ? tokens.stroke.strong : 3}px solid var(--cp-structure); }
 [data-layout="web"] .web-hero h1 { color: var(--cp-cover); font-family: var(--cp-display-font); }
 [data-layout="web"] .web-meta { margin: 24px 0 0; color: var(--cp-muted); font-size: var(--cp-small); }
 @media (max-width: 640px) {

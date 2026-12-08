@@ -7,21 +7,19 @@
 <style id="blueprint-theme">
 :root {
   --cp-paper: #FFFFFF;
-  --cp-ink: #171717;
-  --cp-muted: #4A4A4A;
-  --cp-title: #181818;
-  --cp-cover: #181818;
+  --cp-ink: #1A1A1A;
+  --cp-muted: #696969;
+  --cp-title: #1A1A1A;
+  --cp-cover: #1A1A1A;
   --cp-cover-paper: #FFFFFF;
   --cp-display-font: "Cambria", "PMingLiU", "Songti TC", serif;
-  --cp-line: #E3E3E6;
+  --cp-line: #C4C4C4;
   --cp-accent: #1E3A7A;
-  --cp-structure: #505050;
-  --cp-table-rule: #626262;
+  --cp-structure: #696969;
+  --cp-table-rule: #1A1A1A;
   --cp-tint: #F5F5F5;
-  --cp-surface-warm: #F6F5F1;
-  --cp-accent-warm: #9B7E52;
-  --cp-context: #7F7F7F;
-  --cp-font: "Arial", "Helvetica Neue", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --cp-context: #959595;
+  --cp-font: "Arial", "Helvetica Neue", "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
   --cp-body: 16px;
   --cp-small: 14px;
   --cp-sub: 18px;
@@ -29,7 +27,7 @@
   --cp-display: 52px;
 }
 * { box-sizing: border-box; }
-html { color: var(--cp-ink); background: var(--cp-paper); font-family: var(--cp-font); font-size: var(--cp-body); line-height: 1.65; }
+html { color: var(--cp-ink); background: var(--cp-paper); font-family: var(--cp-font); font-size: var(--cp-body); line-height: 1.65; font-variant-numeric: tabular-nums; }
 body { margin: 0 auto; padding: 0 24px 72px; max-width: 940px; overflow-wrap: anywhere; }
 main, article, section { min-width: 0; }
 h1, h2, h3, p { margin-top: 0; }
@@ -38,9 +36,9 @@ h1 { font-size: clamp(32px, 7vw, var(--cp-display)); letter-spacing: -.035em; }
 h2 { font-size: var(--cp-title-size); letter-spacing: -.02em; }
 h3 { font-size: var(--cp-sub); }
 p, li { max-width: 72ch; }
-a { color: var(--cp-accent); text-underline-offset: .16em; }
+a { color: var(--cp-ink); text-underline-offset: .16em; }
 .report-cover h1 { color: var(--cp-cover); font-family: var(--cp-display-font); }
-.report-cover { padding: 72px 0 64px; border-bottom: 3px solid var(--cp-structure); }
+.report-cover { padding: 72px 0 64px; border-bottom: 4px solid var(--cp-structure); }
 .eyebrow { color: var(--cp-structure); font-size: var(--cp-small); font-weight: 700; letter-spacing: .08em; }
 .report-cover > p:not(:first-child) { font-size: var(--cp-sub); }
 .cover-meta { display: flex; flex-wrap: wrap; gap: 10px 28px; margin-top: 40px; color: var(--cp-muted); font-size: var(--cp-small); }
@@ -71,12 +69,7 @@ figcaption, .sources, .exhibit-note { margin-top: 10px; color: var(--cp-muted); 
 .chart-data table { color: var(--cp-ink); font-size: var(--cp-small); }
 .chart-data th, .chart-data td { padding: 6px 10px; }
 .chart-data p { margin: 8px 0 0; }
-.chart-focus { fill: var(--cp-accent); stroke: var(--cp-accent); }
-.chart-muted { fill: var(--cp-context); stroke: var(--cp-context); }
-.chart-grid { stroke: var(--cp-line); }
-.chart-text { fill: var(--cp-ink); }
-.chart-subtle { fill: var(--cp-muted); }
-.table-scroll { max-width: 100%; overflow-x: auto; box-shadow: inset -12px 0 10px -12px var(--cp-structure); }
+.table-scroll { max-width: 100%; overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; text-align: left; font-variant-numeric: tabular-nums; }
 caption { text-align: left; }
 th, td { padding: 11px 14px; border-bottom: 1px solid var(--cp-line); vertical-align: top; }
@@ -125,7 +118,7 @@ tr.total > * { border-top: 1px solid var(--cp-ink); }
     --cp-print-body: 12pt; --cp-print-leading: 18pt; --cp-print-heading: 24pt;
     --cp-print-sub: 14pt; --cp-print-small: 10pt; --cp-print-cover: 30pt; --cp-print-summary: 16pt;
   }
-  html { background: #fff; font-size: var(--cp-print-body); line-height: var(--cp-print-leading); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  html { background: #FFFFFF; font-size: var(--cp-print-body); line-height: var(--cp-print-leading); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   html[data-paper="clay"] { background: var(--cp-paper); }
   html[data-paper="clay"] body { page: clay; }
   html[data-size="letter"] body { page: letter; }
@@ -230,7 +223,7 @@ tr.total > * { border-top: 1px solid var(--cp-ink); }
 <figure class="wide">
 <p class="exhibit-title"><span class="exhibit-label" data-label>圖 1</span>登錄時間比較</p>
 <div class="chart-scroll" tabindex="0" role="region" aria-label="登錄時間比較，可橫向捲動">
-<svg role="img" aria-label="登錄時間比較" xmlns="http://www.w3.org/2000/svg" width="979" height="360" viewBox="0 0 979 360" font-family="Arial, 'Helvetica Neue', 'PingFang TC', 'Microsoft JhengHei', sans-serif"><line x1="116" y1="0" x2="116" y2="309" stroke="#E3E3E6" stroke-width="1"/><line x1="116" y1="309" x2="116" y2="317" stroke="#7F7F7F" stroke-width="1"/><text x="116" y="345" font-size="24" fill="#4A4A4A" text-anchor="middle" data-tick="1">0</text><line x1="320.05" y1="0" x2="320.05" y2="309" stroke="#E3E3E6" stroke-width="1"/><line x1="320.05" y1="309" x2="320.05" y2="317" stroke="#7F7F7F" stroke-width="1"/><text x="320.05" y="345" font-size="24" fill="#4A4A4A" text-anchor="middle" data-tick="1">10</text><line x1="524.1" y1="0" x2="524.1" y2="309" stroke="#E3E3E6" stroke-width="1"/><line x1="524.1" y1="309" x2="524.1" y2="317" stroke="#7F7F7F" stroke-width="1"/><text x="524.1" y="345" font-size="24" fill="#4A4A4A" text-anchor="middle" data-tick="1">20</text><line x1="728.15" y1="0" x2="728.15" y2="309" stroke="#E3E3E6" stroke-width="1"/><line x1="728.15" y1="309" x2="728.15" y2="317" stroke="#7F7F7F" stroke-width="1"/><text x="728.15" y="345" font-size="24" fill="#4A4A4A" text-anchor="middle" data-tick="1">30</text><line x1="932.2" y1="0" x2="932.2" y2="309" stroke="#E3E3E6" stroke-width="1"/><line x1="932.2" y1="309" x2="932.2" y2="317" stroke="#7F7F7F" stroke-width="1"/><text x="932.2" y="345" font-size="24" fill="#4A4A4A" text-anchor="middle" data-tick="1">40</text><line x1="116" y1="309" x2="932.2" y2="309" stroke="#7F7F7F" stroke-width="1"/><rect x="116" y="29.5" width="734.58" height="44" fill="#7F7F7F"/><text x="0" y="59.9" font-size="24" fill="#171717">調整前</text><text x="860.58" y="59.9" font-size="24" fill="#171717">36</text><rect x="116" y="132.5" width="489.72" height="44" fill="#7F7F7F"/><text x="0" y="162.9" font-size="24" fill="#171717">試行目標</text><text x="615.72" y="162.9" font-size="24" fill="#171717">24</text><rect x="116" y="235.5" width="367.29" height="44" fill="#1E3A7A"/><text x="0" y="265.9" font-size="24" fill="#1E3A7A" font-weight="600">試行實際</text><text x="493.29" y="265.9" font-size="24" fill="#1E3A7A" font-weight="600">18</text><line x1="116" y1="0" x2="116" y2="309" stroke="#7F7F7F" stroke-width="1"/></svg>
+<svg role="img" aria-label="登錄時間比較" xmlns="http://www.w3.org/2000/svg" width="979" height="360" viewBox="0 0 979 360" font-family="Arial, 'Helvetica Neue', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif"><line x1="116" y1="0" x2="116" y2="309" stroke="#C4C4C4" stroke-width="1"/><line x1="116" y1="309" x2="116" y2="317" stroke="#959595" stroke-width="1"/><text x="116" y="345" font-size="24" fill="#696969" text-anchor="middle" data-tick="1">0</text><line x1="320.05" y1="0" x2="320.05" y2="309" stroke="#C4C4C4" stroke-width="1"/><line x1="320.05" y1="309" x2="320.05" y2="317" stroke="#959595" stroke-width="1"/><text x="320.05" y="345" font-size="24" fill="#696969" text-anchor="middle" data-tick="1">10</text><line x1="524.1" y1="0" x2="524.1" y2="309" stroke="#C4C4C4" stroke-width="1"/><line x1="524.1" y1="309" x2="524.1" y2="317" stroke="#959595" stroke-width="1"/><text x="524.1" y="345" font-size="24" fill="#696969" text-anchor="middle" data-tick="1">20</text><line x1="728.15" y1="0" x2="728.15" y2="309" stroke="#C4C4C4" stroke-width="1"/><line x1="728.15" y1="309" x2="728.15" y2="317" stroke="#959595" stroke-width="1"/><text x="728.15" y="345" font-size="24" fill="#696969" text-anchor="middle" data-tick="1">30</text><line x1="932.2" y1="0" x2="932.2" y2="309" stroke="#C4C4C4" stroke-width="1"/><line x1="932.2" y1="309" x2="932.2" y2="317" stroke="#959595" stroke-width="1"/><text x="932.2" y="345" font-size="24" fill="#696969" text-anchor="middle" data-tick="1">40</text><line x1="116" y1="309" x2="932.2" y2="309" stroke="#959595" stroke-width="1"/><rect x="116" y="29.5" width="734.58" height="44" fill="#959595"/><text x="0" y="59.9" font-size="24" fill="#1A1A1A">調整前</text><text x="860.58" y="59.9" font-size="24" fill="#1A1A1A">36</text><rect x="116" y="132.5" width="489.72" height="44" fill="#959595"/><text x="0" y="162.9" font-size="24" fill="#1A1A1A">試行目標</text><text x="615.72" y="162.9" font-size="24" fill="#1A1A1A">24</text><rect x="116" y="235.5" width="367.29" height="44" fill="#1E3A7A"/><text x="0" y="265.9" font-size="24" fill="#1E3A7A" font-weight="600">試行實際</text><text x="493.29" y="265.9" font-size="24" fill="#1E3A7A" font-weight="600">18</text><line x1="116" y1="0" x2="116" y2="309" stroke="#959595" stroke-width="1"/></svg>
 </div>
 <figcaption>單位：小時｜期間：調整前與試行週｜附註：24 小時是試行目標，非觀察值。｜來源：青林標本館流程試行稿（虛構示意資料）
 <details class="chart-data"><summary>查看資料</summary>

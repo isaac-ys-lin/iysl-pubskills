@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, format as formatPath, parse as parsePath } from 'node:path';
 import PptxGenJS from 'pptxgenjs';
 import JSZip from 'jszip';
-import { T, C, MARK, SLIDE_FONT, delta, formatValue, textWidth, documentCategories, borrowedNotice, prepare, decimalsOf, shownDigits, textOn, tickText, boxesOverlap, segmentHitsBox } from './core.js';
+import { T, C, MARK, PLATE, FOCUS_BUDGET, SLIDE_FONT, delta, formatValue, textWidth, documentCategories, borrowedNotice, prepare, decimalsOf, shownDigits, textOn, tickText, boxesOverlap, segmentHitsBox } from './core.js';
 import { render } from './svg.js';
 import { swimlaneLayout } from './swimlane.js';
 import { isFigure, figureInput, resolveFigure, figurePaletteWarnings } from './figure.js';
@@ -23,6 +23,8 @@ const LABEL = T.type.label.px;
 // Read decks set chart text and the source row smaller than labels; other layers fall back to the label size.
 const CHART = (T.type.chart ?? T.type.label).px, SOURCE = (T.type.source ?? T.type.label).px;
 const LH = 1.45;
+// Cells of prose (compare values, closing actions) read as sentences; a layer may set them apart from data-table cells.
+const CELL = (T.type.compareBody ?? T.type.tableBody).px;
 const INNER = W - 2 * M.x;
 // PowerPoint scales a line-spacing multiple by the font's own line height (about 1.2 em), so both modes set exact points
 // equal to the estimate (px × multiple) and render as tall as the layouts plan; a multiple ran boxes into what follows.
@@ -329,7 +331,7 @@ function nativeChart(slide, m, area, ctx) {
     type = 'line';
     data = m.kind === 'line' ? m.series.map((s) => ({ name: s.name, labels: m.x, values: [...s.values] }))
       : m.rows.map((r) => ({ name: r.label, labels: m.periods, values: [...r.values] }));
-    Object.assign(opts, { chartColors: m.kind === 'line' ? m.series.map((s) => hex(s.color)) : m.rows.map(() => hex(C.gray)),
+    Object.assign(opts, { chartColors: m.kind === 'line' ? m.series.map((s) => hex(s.color)) : m.rows.map((r) => hex(r.focus ? C.focus : C.gray)),
       lineDataSymbol: m.kind === 'slope' ? 'circle' : 'none' });
     if (m.kind === 'line') {
       const g = lineGeometry(m, area);
@@ -455,6 +457,40 @@ function drawPoint(slide, ctx, item, { x, y, w, path, leadPx, bodyPx, bulletPx, 
   text(slide, item.lead, { x: tx, y, w: tw, h: leadH, px: leadPx, color: C.text, bold: true, lineHeight: 1.25 });
   if (item.body) text(slide, item.body, { x: tx, y: y + leadH + 6, w: tw, h: bodyH, px: bodyPx, color: C.textSecondary, lineHeight: LH });
   return totalH;
+}
+
+// Key-plate layers set slide.gridPx: every frame a layout draws lands on that grid. Edges snap, not sizes, so two shapes that
+// share an edge still meet. A text box only grows on its right and bottom, so a line never loses the room it was measured for.
+function snapToGrid(slide) {
+  const unit = T.slide.gridPx / T.slide.pxPerIn;
+  const near = (v) => Math.round(v / unit + 1e-9) * unit, up = (v) => Math.ceil(v / unit - 1e-9) * unit;
+  const snap = (opts, far) => {
+    if (!opts || typeof opts.x !== 'number' || typeof opts.y !== 'number') return opts;
+    const x = near(opts.x), y = near(opts.y), out = { ...opts, x, y };
+    if (typeof opts.w === 'number') out.w = opts.w === 0 ? 0 : Math.max(unit, far(opts.x + opts.w) - x);
+    if (typeof opts.h === 'number') out.h = opts.h === 0 ? 0 : Math.max(unit, far(opts.y + opts.h) - y);
+    return out;
+  };
+  for (const [key, far] of [['addText', up], ['addShape', near], ['addImage', near], ['addTable', near]]) {
+    const draw = slide[key].bind(slide);
+    slide[key] = (content, opts) => (key === 'addImage' ? draw(snap(content, far)) : draw(content, snap(opts, far)));
+  }
+  const addChart = slide.addChart.bind(slide);
+  slide.addChart = (type, data, opts) => addChart(type, data, snap(opts, near));
+}
+
+// Places a page stresses with the spot color: the stamp works because there are at most a couple of them.
+function pageFocusSlots(page, ctx) {
+  const visual = page.visual ?? {}, set = (v) => (v === undefined || v === null ? 0 : 1);
+  switch (page.type) {
+    case 'statement': return page.focus ? 1 : 0;
+    case 'evidence': { const chart = ctx.model?.focusSlots ?? 0; return chart + (page.metric && !emptyCell(page.metric) && !chart ? 1 : 0); }
+    case 'compare': return (visual.options ?? []).filter((o) => o?.recommended).length;
+    case 'kpi': return 1;
+    case 'panels': return (visual.items ?? []).reduce((n, cell) => n + (isObject(cell.visual) && cell.visual.kind ? prepare(cell.visual, { categoryOrder: ctx.categoryOrder }).focusSlots : 0), 0);
+    case 'list': case 'process': case 'flow': case 'columns': case 'scorecard': return set(visual.focus);
+    default: return 0;
+  }
 }
 
 // "build": true pages reveal their items one click at a time. Layouts set ctx.step while drawing item i; on a build page every
@@ -749,7 +785,7 @@ LAYOUT.cover = (slide, ctx) => {
   const lh = D * DISPLAY_LH;
   const blockH = titleLines * lh + (page.note ? 72 + T.type.sub.px * 1.5 : 0);
   const top = (M.top + LABEL + ruleY) / 2 - blockH / 2;
-  if (page.claim) text(slide, page.claim, { x: M.x, y: top, w: INNER, h: titleLines * lh, px: D, color: ink, bold: true, lineHeight: DISPLAY_LH, display: true });
+  if (page.claim) text(slide, page.claim, { x: M.x, y: top, w: INNER, h: titleLines * lh, px: D, color: ink, bold: T.type.display.bold ?? true, lineHeight: DISPLAY_LH, display: true });
   if (page.note) text(slide, page.note, { x: M.x, y: top + titleLines * lh + 72, w: INNER, h: T.type.sub.px * 1.5, px: T.type.sub.px, color: muted });
 };
 
@@ -777,7 +813,7 @@ LAYOUT.section = (slide, ctx) => {
   const titleH = checkWrap(ctx, 'claim', page.claim ?? '', D, INNER, TITLE_LINES) * D * DISPLAY_LH;
   const blockH = titleH + (page.note ? 28 + T.type.sub.px * 1.5 : 0);
   const top = (M.top + LABEL + rulerY) / 2 - blockH / 2;
-  if (page.claim) text(slide, page.claim, { x: M.x, y: top, w: INNER, h: titleH, px: D, color: ink, bold: true, lineHeight: DISPLAY_LH, display: true });
+  if (page.claim) text(slide, page.claim, { x: M.x, y: top, w: INNER, h: titleH, px: D, color: ink, bold: (T.type.section ?? T.type.display).bold ?? true, lineHeight: DISPLAY_LH, display: true });
   if (page.note) text(slide, page.note, { x: M.x, y: top + titleH + 28, w: INNER, h: T.type.sub.px * 1.5, px: T.type.sub.px, color: muted });
 };
 
@@ -789,10 +825,12 @@ LAYOUT.statement = (slide, ctx) => {
   const claim = String(page.claim ?? '');
   const at = page.focus ? claim.indexOf(page.focus) : -1;
   if (page.focus && at < 0) ctx.warn(`第 ${ctx.n} 頁的 focus「${page.focus}」不在 claim 裡`);
-  const runs = at < 0 ? [run(claim, { px: S, bold: true })] : [
-    run(claim.slice(0, at), { px: S, bold: true }),
+  // Where the layer sets the statement in regular weight, the focus phrase alone is bold: it still leads once color is gone.
+  const bold = T.type.statement.bold ?? true;
+  const runs = at < 0 ? [run(claim, { px: S, bold })] : [
+    run(claim.slice(0, at), { px: S, bold }),
     run(page.focus, { px: S, bold: true, color: C.focus }),
-    run(claim.slice(at + page.focus.length), { px: S, bold: true }),
+    run(claim.slice(at + page.focus.length), { px: S, bold }),
   ].filter((r) => r.text);
   const n = lines(claim, S, width);
   const noteN = page.note ? lines(page.note, T.type.body.px, width) : 0;
@@ -837,7 +875,8 @@ LAYOUT.evidence = (slide, ctx) => {
   if (metric) {
     if (page.metric.label) { text(slide, page.metric.label, { x, y, w, h: LABEL * LH }); y += LABEL * LH + 8; }
     const N = T.type.conclusionNumber.px;
-    slide.addText([run(displayedValue(page.metric.value, page.metric.digits), { px: N, color: C.focus }), run(page.metric.value !== null && page.metric.unit ? ` ${page.metric.unit}` : '', { px: T.type.body.px, color: C.textSecondary })].filter((r) => r.text),
+    // One stamp per page: when the chart already stresses a mark, the number beside it stays in ink.
+    slide.addText([run(displayedValue(page.metric.value, page.metric.digits), { px: N, color: PLATE && ctx.model?.focusSlots ? C.text : C.focus }), run(page.metric.value !== null && page.metric.unit ? ` ${page.metric.unit}` : '', { px: T.type.body.px, color: C.textSecondary })].filter((r) => r.text),
       { x: inch(x), y: inch(y), w: inch(w), h: inch(N * 1.2), margin: 0, valign: 'bottom' });
     usedBottom = y + N * 1.2;
     y = usedBottom + 28;
@@ -1000,7 +1039,7 @@ LAYOUT.compare = (slide, ctx) => {
   const rowH = Math.min(110 * 1.8, (end - top - headH) / Math.max(1, rows.length));
   // Rows stretch to the page; fill counts each row at the height of its tallest cell.
   sparse(ctx, headH + rows.reduce((sum, label, r) => sum + Math.max(lines(label, LABEL, labelW) * LABEL * LH + 16,
-    ...options.map((o) => lines(displayedValue(o.values?.[r]), T.type.tableBody.px, ow - (o.recommended ? 32 : 0)) * T.type.tableBody.px * LH + 12)), 0), end - top);
+    ...options.map((o) => lines(displayedValue(o.values?.[r]), CELL, ow - (o.recommended ? 32 : 0)) * CELL * LH + 12)), 0), end - top);
   rows.forEach((label, r) => {
     const y = top + headH + r * rowH;
     checkWrap(ctx, `visual.rows[${r}]`, label, LABEL, labelW, Math.max(0, Math.floor((rowH - 16) / (LABEL * LH))));
@@ -1012,8 +1051,8 @@ LAYOUT.compare = (slide, ctx) => {
     options.forEach((o, i) => {
       const x = M.x + labelW + gap + i * (ow + gap);
       const pad = o.recommended ? 16 : 0;
-      checkWrap(ctx, `visual.options[${o.index}].values[${r}]`, displayedValue(o.values?.[r]), T.type.tableBody.px, ow - 2 * pad, Math.max(0, Math.floor((rowH - 12) / (T.type.tableBody.px * LH))));
-      text(slide, displayedValue(o.values?.[r]), { x: x + pad, y, w: ow - 2 * pad, h: rowH, px: T.type.tableBody.px, color: C.text, valign: 'middle' });
+      checkWrap(ctx, `visual.options[${o.index}].values[${r}]`, displayedValue(o.values?.[r]), CELL, ow - 2 * pad, Math.max(0, Math.floor((rowH - 12) / (CELL * LH))));
+      text(slide, displayedValue(o.values?.[r]), { x: x + pad, y, w: ow - 2 * pad, h: rowH, px: CELL, color: C.text, valign: 'middle' });
     });
   });
 };
@@ -1122,9 +1161,10 @@ LAYOUT.kpi = (slide, ctx) => {
       const y = top + i * secondaryH, value = displayedValue(item.value, item.digits), unit = item.value !== null && item.unit ? ` ${item.unit}` : '';
       if (i) rule(slide, rightX, y, rightX + rightW, y, C.grid);
       text(slide, item.label, { x: rightX, y: y + 12, w: rightW, h: LABEL * LH });
-      slide.addText([run(value, { px: T.type.conclusionNumber.px }), run(unit, { px: B, color: C.textSecondary })].filter((r) => r.text),
-        { x: inch(rightX), y: inch(y + 12 + LABEL * LH + 8), w: inch(rightW), h: inch(T.type.conclusionNumber.px * 1.2), margin: 0, valign: 'bottom' });
-      if (textWidth(value, T.type.conclusionNumber.px) + textWidth(unit, B) > rightW || 12 + LABEL * LH + 8 + T.type.conclusionNumber.px * 1.2 > secondaryH) ctx.warn(`第 ${ctx.n} 頁第 ${i + 1} 個次要指標超出容量`);
+      const S2 = (T.type.kpiSecondary ?? T.type.conclusionNumber).px;
+      slide.addText([run(value, { px: S2 }), run(unit, { px: B, color: C.textSecondary })].filter((r) => r.text),
+        { x: inch(rightX), y: inch(y + 12 + LABEL * LH + 8), w: inch(rightW), h: inch(S2 * 1.2), margin: 0, valign: 'bottom' });
+      if (textWidth(value, S2) + textWidth(unit, B) > rightW || 12 + LABEL * LH + 8 + S2 * 1.2 > secondaryH) ctx.warn(`第 ${ctx.n} 頁第 ${i + 1} 個次要指標超出容量`);
     });
   }
   if (rowsTop + benchmarks.length * rowH > end) ctx.warn(`第 ${ctx.n} 頁核心數字高度不足`);
@@ -1150,7 +1190,7 @@ LAYOUT.flow = (slide, ctx) => {
     if (topCardH < 100 || botCardH < 120) ctx.warn(`第 ${ctx.n} 頁雙層遞進卡高度不足`);
     sparse(ctx, totalH, end - topBase);
     const startY = topBase + Math.max(0, (end - topBase - totalH) / 2);
-    const warm = C.surfaceWarm ?? C.tint, arrowInk = C.accentWarm ?? C.focus;
+    const warm = C.surfaceWarm ?? C.tint, arrowInk = C.accentWarm ?? (PLATE ? C.gray : C.focus);
     const B = T.type.body.px, pad = 20;
     pairs.forEach((pair, i) => {
       ctx.step = i;
@@ -1158,7 +1198,7 @@ LAYOUT.flow = (slide, ctx) => {
       let y = startY;
       if (pair.label) {
         checkWrap(ctx, `visual.pairs[${pair.index}].label`, pair.label, LABEL, cw, 1);
-        text(slide, pair.label, { x, y, w: cw, h: LABEL * LH, color: focus ? C.focus : C.textSecondary, bold: focus });
+        text(slide, pair.label, { x, y, w: cw, h: LABEL * LH, color: focus ? (PLATE ? C.text : C.focus) : C.textSecondary, bold: focus });
       }
       y += labelH;
       box(slide, x, y, cw, topCardH, warm);
@@ -1170,9 +1210,9 @@ LAYOUT.flow = (slide, ctx) => {
       checkWrap(ctx, `visual.pairs[${pair.index}].from`, pair.from, B, cw - 2 * pad, Math.max(1, Math.floor((y + topCardH - 14 - fy) / (B * LH))));
       text(slide, pair.from, { x: x + pad, y: fy, w: cw - 2 * pad, h: Math.max(0, y + topCardH - 14 - fy), px: B, color: C.text, lineHeight: LH });
       const arrowY = y + topCardH;
-      text(slide, '↓', { x, y: arrowY + 4, w: cw, h: arrowH - 8, px: T.type.sub.px, color: focus ? C.focus : arrowInk, bold: true, align: 'center', valign: 'middle' });
+      text(slide, '↓', { x, y: arrowY + 4, w: cw, h: arrowH - 8, px: T.type.sub.px, color: focus && !PLATE ? C.focus : arrowInk, bold: true, align: 'center', valign: 'middle' });
       const botY = arrowY + arrowH;
-      borderBox(slide, x, botY, cw, botCardH, C.onDark[0], focus ? C.focus : C.grid, T.stroke.grid);
+      borderBox(slide, x, botY, cw, botCardH, C.onDark[0], focus && !PLATE ? C.focus : C.grid, T.stroke.grid);
       box(slide, x, botY, cw, T.stroke.focusRule, focus ? C.focus : arrowInk);
       let ty = botY + 18;
       if (page.visual.toLabel) {
@@ -1485,7 +1525,8 @@ LAYOUT.steps = (slide, ctx) => {
     rule(slide, M.x, y + rowH, x1, y + rowH, C.grid);
     text(slide, p.name ?? '', { x: M.x, y: y + 12, w: nameW - 24, h: T.type.body.px * 1.3, px: T.type.body.px, color: C.text });
     if (p.note) text(slide, p.note, { x: M.x, y: y + 12 + T.type.body.px * 1.3, w: nameW - 24, h: LABEL * LH });
-    const shade = C.ordered[phases.length === 1 ? C.ordered.length - 1 : Math.round((i * (C.ordered.length - 1)) / (phases.length - 1))];
+    // Position already says which phase comes later; key-plate layers keep every bar the same ink instead of a ramp that encodes nothing.
+    const shade = PLATE ? MARK : C.ordered[phases.length === 1 ? C.ordered.length - 1 : Math.round((i * (C.ordered.length - 1)) / (phases.length - 1))];
     const a = monthIndex(p.from) - m0, b = monthIndex(p.to) - m0 + 1;
     box(slide, x0 + a * mw, y + rowH / 2 - 16, (b - a) * mw, 32, shade);
   });
@@ -1509,13 +1550,13 @@ LAYOUT.close = (slide, ctx) => {
   rule(slide, M.x, headY, W - M.x, headY, muted);
   const rowH = Math.min(100 * 1.8, (ruleY - 48 - headY) / Math.max(1, rows.length));
   // Rows stretch to the page; fill counts each row at the height of its tallest cell.
-  sparse(ctx, headY - top + rows.reduce((sum, r) => sum + Math.max(...cols.map(([, w, , key]) => lines(r[key] ?? '', T.type.tableBody.px, w) * T.type.tableBody.px * LH + 16)), 0), ruleY - 48 - top);
+  sparse(ctx, headY - top + rows.reduce((sum, r) => sum + Math.max(...cols.map(([, w, , key]) => lines(r[key] ?? '', CELL, w) * CELL * LH + 16)), 0), ruleY - 48 - top);
   rows.forEach((r, i) => {
     const y = headY + i * rowH;
     if (i) rule(slide, M.x, y, W - M.x, y, muted);
     for (const [x, w, , key] of cols) {
-      if (r[key]) checkWrap(ctx, `visual.rows[${r.index}].${key}`, r[key], T.type.tableBody.px, w, Math.max(0, Math.floor((rowH - 16) / (T.type.tableBody.px * LH))), key !== 'task');
-      text(slide, r[key] ?? '', { x, y, w, h: rowH, px: T.type.tableBody.px, valign: 'middle',
+      if (r[key]) checkWrap(ctx, `visual.rows[${r.index}].${key}`, r[key], CELL, w, Math.max(0, Math.floor((rowH - 16) / (CELL * LH))), key !== 'task');
+      text(slide, r[key] ?? '', { x, y, w, h: rowH, px: CELL, valign: 'middle',
         color: key === 'task' ? ink : muted, bold: key === 'task', align: key === 'task' ? 'left' : 'right' });
     }
   });
@@ -1567,6 +1608,7 @@ export async function build(story, { baseDir = '.', omitNotes = false } = {}) {
     const slide = pres.addSlide();
     slide.background = { color: hex(C.onDark[0]) };
     const ctx = { story, page, n: i + 1, total: story.pages.length, sections, categoryOrder, charts, missing: [], step: null, warn: (w) => warnings.push(w) };
+    if (T.slide.gridPx) snapToGrid(slide);
     if (page.build) nameBuildSteps(slide, ctx);
     if (page.type === 'numbers' || page.type === 'summary' || page.type === 'columns') ctx.missing.push(...page.visual.items.filter((it) => !emptyCell(it) && it.value === null).map((it) => it.label ?? it.heading));
     if (page.type === 'scorecard') ctx.missing.push(...page.visual.metrics.filter((it) => !emptyCell(it) && it.value === null).map((it) => it.label));
@@ -1579,6 +1621,8 @@ export async function build(story, { baseDir = '.', omitNotes = false } = {}) {
       ctx.missing.push(...ctx.model.missing);
     }
     fn(slide, ctx);
+    const stressed = pageFocusSlots(page, ctx);
+    if (stressed > FOCUS_BUDGET) warnings.push(`第 ${i + 1} 頁有 ${stressed} 處焦點，上限 ${FOCUS_BUDGET} 處：專色只留給這一頁最該看的一兩處，其餘改回墨色或拆頁。`);
     if (!omitNotes && page.notes) slide.addNotes([page.notes].flat().join('\n'));
   });
   const buf = await pres.write({ outputType: 'nodebuffer' });
@@ -1682,9 +1726,11 @@ function patchChart(s, m) {
       if (row.last >= 0) labels += pointLabel(row.last, { color: row.color, bold: row.focus, name: true, formatCode });
       if (row.peak >= 0) labels += pointLabel(row.peak, { color: row.color, bold: true, pos: 't', formatCode });
     } else if (m.kind === 'slope') {
+      const stressed = m.rows[i].focus;
+      if (stressed) ser = ser.replace(/(<c:spPr>[^]*?<a:ln w=")\d+/, (_, prefix) => `${prefix}${Math.round(pt(T.stroke.focusLine) * 12700)}`);
       m.rows[i].values.forEach((v, j) => {
         if (v === null) return;
-        labels += pointLabel(j, { name: j === 0, pos: j === 0 ? 'l' : 'r', formatCode, dy: m.nudges?.[i]?.[j] ?? 0 });
+        labels += pointLabel(j, { name: j === 0, pos: j === 0 ? 'l' : 'r', formatCode, dy: m.nudges?.[i]?.[j] ?? 0, ...(stressed ? { color: C.focus, bold: true } : {}) });
         points += pointMarker(j, m.colors[j]);
       });
     } else if (m.kind === 'share' || m.kind === 'sharetrend') {

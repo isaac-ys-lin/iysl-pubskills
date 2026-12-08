@@ -43,7 +43,7 @@ function rect(x, y, w, h, { fill, stroke } = {}) {
 }
 
 function circle(cx, cy, r, { fill, stroke } = {}) {
-  return `<circle cx="${n(cx)}" cy="${n(cy)}" r="${r}" fill="${fill ?? C.onDark[0]}"${stroke ? ` stroke="${stroke}" stroke-width="1.5"` : ''}/>`;
+  return `<circle cx="${n(cx)}" cy="${n(cy)}" r="${r}" fill="${fill ?? C.onDark[0]}"${stroke ? ` stroke="${stroke}" stroke-width="${T.stroke.line ?? 1.5}"` : ''}/>`;
 }
 
 function path(points, { stroke, width }) {
@@ -241,14 +241,15 @@ DRAW.slope = (m, W, H, warn) => {
     P.push(circle(x - 10 - textWidth(m.periods[i], PX) / 2, LINE * 0.8 - 8, 6, { fill: m.colors[i] }));
     P.push(text(x, LINE * 0.8, m.periods[i], { anchor: 'middle' }));
   });
-  for (const r of m.rows) {
-    if (r.values.every((v) => v !== null)) P.push(line(xa, sy(r.values[0]), xb, sy(r.values[1]), { stroke: C.gray, width: T.stroke.otherLine }));
+  // The stressed line is drawn last so it sits on top of the others.
+  for (const r of [...m.rows].sort((a, b) => Number(Boolean(a.focus)) - Number(Boolean(b.focus)))) {
+    if (r.values.every((v) => v !== null)) P.push(line(xa, sy(r.values[0]), xb, sy(r.values[1]), r.focus ? { stroke: C.focus, width: T.stroke.focusLine } : { stroke: C.gray, width: T.stroke.otherLine }));
   }
   const left = spread(m.rows.filter((r) => r.values[0] !== null).map((r) => ({ r, y: sy(r.values[0]) })), LINE * 0.85, y0, y1, warn);
   for (const { r, y } of left) {
     P.push(circle(xa, sy(r.values[0]), 6, { fill: m.colors[0] }));
     P.push(text(xa - 16, mid(y), r.texts[0], { anchor: 'end' }));
-    P.push(text(xa - 16 - textWidth(r.texts[0], PX) - 16, mid(y), r.label, { fill: C.text, anchor: 'end' }));
+    P.push(text(xa - 16 - textWidth(r.texts[0], PX) - 16, mid(y), r.label, { fill: r.focus ? C.focus : C.text, weight: r.focus ? 600 : undefined, anchor: 'end' }));
   }
   const right = spread(m.rows.filter((r) => r.values[1] !== null).map((r) => ({ r, y: sy(r.values[1]) })), LINE * 0.85, y0, y1);
   for (const { r, y } of right) {
@@ -363,7 +364,7 @@ DRAW.strip = (m, W, H) => {
     P.push(line(x0, cy, x1, cy, { stroke: C.grid }));
     P.push(text(0, mid(cy), g.label, { fill: C.text }));
     for (const v of g.values) P.push(circle(sx(v), cy, 7, { stroke: C.gray }));
-    P.push(line(sx(g.median), cy - 16, sx(g.median), cy + 16, { stroke: g.focus ? C.focus : C.text, width: 3 }));
+    P.push(line(sx(g.median), cy - 16, sx(g.median), cy + 16, { stroke: g.focus ? C.focus : C.text, width: T.stroke.strong ?? 3 }));
     P.push(text(W, mid(cy), g.medianText, { fill: g.focus ? C.focus : C.text, weight: g.focus ? 600 : undefined, anchor: 'end' }));
   });
   return P.join('');
@@ -664,7 +665,7 @@ DRAW.bullet = (m, W, H, warn) => {
     }
     if (r.target !== null) {
       const tx = sx(r.target);
-      P.push(line(tx, cy - bh, tx, cy + bh, { stroke: C.text, width: 3 }));
+      P.push(line(tx, cy - bh, tx, cy + bh, { stroke: C.text, width: T.stroke.strong ?? 3 }));
       P.push(text(tx, cy - bh - 8, r.targetText, { fill: C.textSecondary, anchor: 'middle' }));
     }
     if (r.delta) P.push(text(W, mid(cy), r.delta.text, { fill: r.delta.color, weight: 600, anchor: 'end' }));
@@ -848,7 +849,7 @@ DRAW.box = (m, W, H, warn) => {
     P.push(line(sx(g.min), cy - bh * 0.35, sx(g.min), cy + bh * 0.35, { stroke: C.gray, width: 2 }));
     P.push(line(sx(g.max), cy - bh * 0.35, sx(g.max), cy + bh * 0.35, { stroke: C.gray, width: 2 }));
     P.push(rect(sx(g.q1), cy - bh / 2, sx(g.q3) - sx(g.q1), bh, { fill: C.tint, stroke: color }));
-    P.push(line(sx(g.median), cy - bh / 2, sx(g.median), cy + bh / 2, { stroke: color, width: 3 }));
+    P.push(line(sx(g.median), cy - bh / 2, sx(g.median), cy + bh / 2, { stroke: color, width: T.stroke.strong ?? 3 }));
     for (const v of g.outliers) P.push(circle(sx(v), cy, 5, { fill: C.onDark[0], stroke: color }));
     P.push(text(sx(g.median), cy - bh / 2 - 8, g.texts[2], { fill: color, weight: 600, anchor: 'middle' }));
   });
