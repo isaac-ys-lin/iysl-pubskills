@@ -170,12 +170,17 @@ const shapeFill = (shape) => children(one(shape, 'p:spPr'), 'a:solidFill').flatM
 
 test('single-series line does not consume deck-wide categorical colours', async () => {
   for (const extra of [{}, { categories: ['總量'] }]) {
+    const grouped = { kind: 'grouped', seriesRole: 'categorical', x: ['本期'], series: [{ name: '甲', values: [3] }, { name: '乙', values: [4] }] };
     const { zip } = await deck([
       evidence({ kind: 'line', x: ['前期', '本期'], series: [{ name: '總量', values: [1, 2] }], ...extra }),
-      evidence({ kind: 'grouped', seriesRole: 'categorical', x: ['本期'], series: [{ name: '甲', values: [3] }, { name: '乙', values: [4] }] }),
+      evidence(grouped),
+      evidence({ ...grouped, palette: 'hue' }),
     ]);
-    const chart = await chartAt(zip, 2);
-    assert.deepEqual(nodes(chart.root, 'c:ser').map((s) => value(one(s, 'c:spPr'), 'a:srgbClr')), C.categorical.slice(0, 2).map(hex));
+    // Categories take the first gray series steps by default, and the first hues when the chart asks for "palette": "hue".
+    for (const [n, swatches] of [[2, C.series], [3, C.categorical]]) {
+      const chart = await chartAt(zip, n);
+      assert.deepEqual(nodes(chart.root, 'c:ser').map((s) => value(one(s, 'c:spPr'), 'a:srgbClr')), swatches.slice(0, 2).map(hex));
+    }
   }
 });
 
@@ -190,6 +195,10 @@ test('native rank highlights both named channels and funnel SVG includes loss la
 // The source row has no rule; its top sits tickLong + 14 px above the page-number text box.
 const sourceY = (root) => geometry(nodes(root, 'p:sp').find((s) => /^\d+ \/ \d+$/.test(nodes(s, 'a:t').map(textOf).join('')))).y - T.stroke.tickLong - 14;
 const near = (actual, expected, why) => assert.ok(Math.abs(actual - expected) < 0.01, `${why}: ${actual} != ${expected}`);
+// The work layer lands every frame on its slide.gridPx grid: a top or left edge on the nearest grid line, a text box's bottom
+// or right edge on the next one. Drawn frames therefore match planned sizes, and each other, to within one grid step.
+const GRID = T.slide.gridPx;
+const onGrid = (actual, expected, why) => assert.ok(Math.abs(actual - expected) <= GRID, `${why}: ${actual} != ${expected}`);
 
 test('summary validation requires a lead and validates inherited number and optional text fields', () => {
   const page = { type: 'summary', claim: '判斷', visual: { lead: '優先試行', items: [{ label: '甲', value: 1 }, { label: '乙', value: 2 }] } };
@@ -328,7 +337,8 @@ test('compare highlights the complete recommended column and leaves unselected h
   for (const [i, s] of cells.entries()) {
     const g = geometry(s), text = geometry(shapeText(root, ['乙成本', '乙時間'][i]));
     near(g.x, h.x, 'recommended cells align with header'); near(g.w, h.w, 'recommended column has uniform width');
-    assert.ok(text.x >= g.x && text.x + text.w <= g.x + g.w + 0.01 && text.y >= g.y && text.y + text.h <= g.y + g.h + 0.01);
+    // The fill ends on the nearest grid line and the text box on the next one, so the box may reach one grid step below its fill.
+    assert.ok(text.x >= g.x && text.x + text.w <= g.x + g.w + 0.01 && text.y >= g.y && text.y + text.h <= g.y + g.h + GRID);
   }
   const unselected = await xml(zip, 'ppt/slides/slide2.xml');
   assert.equal(nodes(unselected, 'p:sp').filter((s) => shapeFill(s).includes(hex(C.focus)) || shapeFill(s).includes(hex(C.tint))).length, 0);
@@ -434,7 +444,8 @@ test('oversized columns, flow, and process content starts at the top and warns',
 
 for (const [type, base, medium] of [['table', 72, 6], ['compare', 110, 4], ['close', 100, 4]]) {
   test(`${type}: sparse rows cap at 1.8x, medium rows reach the source gap, crowded rows shrink and warn`, async () => {
-    const counts = [2, medium, 12];
+    // 13 rows leave a table or closing row under 16 + 24 × 1.45 px, too short for one line of its 24 px text.
+    const counts = [2, medium, 13];
     const pages = counts.map((count) => {
       const labels = Array.from({ length: count }, (_, i) => `R${i}`);
       const visual = type === 'table' ? { kind: 'table', columns: [{ name: '項目', type: 'text' }, { name: '量' }], rows: labels.map((s, i) => [s, i + 1]) }
@@ -445,20 +456,26 @@ for (const [type, base, medium] of [['table', 72, 6], ['compare', 110, 4], ['clo
     const { zip, warnings } = await deck(pages);
     for (const [i, count] of counts.entries()) {
       const root = await xml(zip, `ppt/slides/slide${i + 1}.xml`), end = sourceY(root) - T.margin.sourceGap;
-      let heights, top;
+      let heights, bottom;
       if (type === 'table') {
         const rows = nodes(root, 'a:tr');
         heights = rows.slice(1).map((r) => Number(r.attrs.h) / (914400 / T.slide.pxPerIn));
-        top = geometry(one(root, 'p:graphicFrame')).y + Number(rows[0].attrs.h) / (914400 / T.slide.pxPerIn);
+        const top = geometry(one(root, 'p:graphicFrame')).y + Number(rows[0].attrs.h) / (914400 / T.slide.pxPerIn);
+        bottom = top + heights.reduce((a, b) => a + b, 0);
       } else {
         const pad = 0; // row text fills its row and is vertically centered
         const rows = Array.from({ length: count }, (_, j) => geometry(shapeText(root, `R${j}`)));
-        heights = rows.map((r) => r.h + pad); top = rows[0].y - pad;
+        heights = rows.map((r) => r.h + pad);
+        // Each row's text box lands on the grid by itself, so a row starts within one grid step of where the row above ends.
+        for (const [j, r] of rows.slice(1).entries()) onGrid(r.y, rows[j].y + rows[j].h, 'rows are stacked');
+        bottom = rows.at(-1).y + rows.at(-1).h + pad;
       }
       assert.equal(heights.length, count);
-      for (const h of heights) near(h, heights[0], 'rows have equal height');
-      if (i === 0) near(heights[0], base * 1.8, 'sparse row cap');
-      else near(top + heights.reduce((a, b) => a + b, 0), end, 'content ends at source gap');
+      // Table rows are sized inside one frame and stay exact; row text boxes are each drawn on the grid.
+      const same = type === 'table' ? near : onGrid;
+      for (const h of heights) same(h, heights[0], 'rows have equal height');
+      if (i === 0) same(heights[0], base * 1.8, 'sparse row cap');
+      else onGrid(bottom, end, 'content ends at source gap');
       if (i === 2) assert.ok(heights[0] < base, 'crowded rows keep shrinking');
       assert.equal(warnings.some((w) => w.includes(`第 ${i + 1} 頁`) && /visual\..*估算 \d+ 行，上限 \d+ 行.*超出容量/.test(w)), i === 2);
     }
@@ -545,7 +562,14 @@ test('所有版型的 claim 保留指定斷點並依行數配置標題高度', a
     assert.ok(multiline && oneline, page.type);
     assert.deepEqual(nodes(one(multiline, 'p:txBody'), 'a:p').map(textOf), ['交接重新', '確認後開始'], page.type);
     const height = (node) => Number(one(one(node, 'a:xfrm'), 'a:ext').attrs.cy);
-    assert.equal(height(multiline), height(oneline) * 2, `${page.type}: 兩行高度`);
+    // A claim box is planned as its line count × its exact line spacing. Its edges then land on the grid (the bottom on the
+    // next grid line), so the drawn box keeps the room its lines were measured for and is under a step and a half taller.
+    const pitch = (node) => Number(value(one(node, 'a:lnSpc'), 'a:spcPts')) / 100 * T.slide.pxPerPt;
+    assert.equal(pitch(multiline), pitch(oneline), `${page.type}: 單行與兩行同行距`);
+    for (const [node, count, name] of [[oneline, 1, '單行'], [multiline, 2, '兩行']]) {
+      const drawn = height(node) / (914400 / T.slide.pxPerIn), planned = count * pitch(node);
+      assert.ok(drawn >= planned - 0.01 && drawn < planned + GRID * 1.5, `${page.type}: ${name}高度 ${drawn} px，行距 ${pitch(node)} px`);
+    }
     if (['cover', 'section', 'statement'].includes(page.type) && page.note) {
       const note = nodes(await xml(a.zip, `ppt/slides/slide${i + 1}.xml`), 'p:sp').find((node) => textOf(node) === page.note);
       const y = (node) => Number(one(one(node, 'a:xfrm'), 'a:off').attrs.y);
@@ -818,7 +842,8 @@ test('native:false forces SVG for all five chart kinds and table', async () => {
 });
 
 test('steps, comparison, and close warn when their rows cannot fit text', async () => {
-  const many = Array.from({ length: 12 }, (_, i) => `工作項目 ${i + 1}`);
+  // 13 rows: a closing row is then under 16 + 24 × 1.45 px tall, too short for one line of its 24 px text.
+  const many = Array.from({ length: 13 }, (_, i) => `工作項目 ${i + 1}`);
   const pages = [
     { type: 'steps', claim: '時程', visual: { start: '2026-01', end: '2026-12', phases: many.map((name) => ({ name, note: '需完成審核', from: '2026-01', to: '2026-03' })) } },
     { type: 'compare', claim: '方案', visual: { rows: many, options: [{ name: '甲', values: many }, { name: '乙', values: many }] } },

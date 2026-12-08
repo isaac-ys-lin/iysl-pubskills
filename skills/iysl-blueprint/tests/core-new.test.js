@@ -77,7 +77,9 @@ test('pareto：單一數值軸，排序與累積門檻', () => {
   ] });
   assert.deepEqual(m.rows.map((r) => r.label), ['大', '小', '零']);
   assert.equal(m.crossing, 0);
-  assert.equal(m.rows[0].color, C.focus);
+  // 關鍵少數是好幾條一起強調，用 emphasis 墨色，不佔用 focus 專色。
+  assert.equal(m.rows[0].color, C.emphasis);
+  assert.notEqual(m.rows[0].color, C.focus);
   assert.equal(m.rows[1].color, C.gray);
   assert.deepEqual(m.missing, ['缺']);
   assert.notEqual(m.rows[1].text, '0');
@@ -137,8 +139,9 @@ test('新圖種的資料列為 null 時提供中文錯誤', () => {
   for (const spec of cases) assert.throws(() => prepare(spec), /[\u4e00-\u9fff]/, spec.kind);
 });
 
-test('tornado：未指定 better 時用 focus／gray', () => {
+test('tornado：未指定 better 時用 emphasis／gray', () => {
   const m = prepare({ kind: 'tornado', baseline: 10, rows: [{ label: '甲', low: 8, high: 12 }] });
   assert.equal(m.rows[0].lowColor, C.gray);
-  assert.equal(m.rows[0].highColor, C.focus);
+  assert.equal(m.rows[0].highColor, C.emphasis);
+  assert.notEqual(m.rows[0].highColor, C.focus);
 });

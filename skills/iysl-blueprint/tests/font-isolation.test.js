@@ -65,17 +65,23 @@ for (const name of ['tokens.json', 'tokens.blue.json']) {
     assert.equal(changed.html, base.html);
     assert.equal((await outputs(dir, present, 'read')).slide, readBase.slide);
 
-    // read.json is the existing reading-mode configuration, exercised in a private runtime copy.
+    // read.json is the shared reading-mode configuration, exercised in a private runtime copy. A layer that states its own
+    // reading sizes under "read" keeps them: read.json no longer moves it, its own block does.
     const readFile = join(dir, 'design/read.json'), read = json(readFile);
     read.type.body = 26;
     save(readFile, read);
-    const readChanged = await outputs(dir, tokens, 'read');
+    const reading = structuredClone(tokens);
+    if (tokens.read?.type?.body !== undefined) {
+      assert.equal((await outputs(dir, tokens, 'read')).slide, readBase.slide);
+      reading.read.type.body = 26;
+    }
+    const readChanged = await outputs(dir, reading, 'read');
     assert.match(readChanged.slide, /sz="1300"/);
     assert.notEqual(readChanged.slide, readBase.slide);
     assert.equal(readChanged.html, base.html);
-    assert.equal((await outputs(dir, tokens)).slide, base.slide);
+    assert.equal((await outputs(dir, reading)).slide, base.slide);
 
-    const print = structuredClone(tokens);
+    const print = structuredClone(reading);
     print.print.type.small = 8.5;
     const printChanged = await outputs(dir, print);
     assert.match(printChanged.print, /--cp-print-small: 8\.5pt;/);
@@ -129,6 +135,9 @@ for (const name of ['tokens.json', 'tokens.blue.json']) {
       ...[true, false].map((native) => ({ type: 'evidence', claim: '核對字級', visual: { ...chart, native }, sources: { source: '原稿' } })),
       { type: 'evidence', claim: '表格', sources: { source: '原稿' }, visual: { kind: 'table', columns: [{ name: '項目', type: 'text' }], rows: [['甲']] } },
     ];
+    // Read-mode chart and table text: 12 pt from design/read.json, or the layer's own "read" sizes when it states them.
+    const readChart = tokens.read?.type?.chart ? tokens.read.type.chart / 2 : 12;
+    const readTable = tokens.read?.type?.tableBody ? tokens.read.type.tableBody / 2 : 12;
     const sizes = async (mode, expected) => {
       save(join(dir, 'charts.json'), { title: '圖表字級', pages, mode });
       run(dir, 'pptx.js', [join(dir, 'charts.json'), join(dir, 'charts.pptx')], join(dir, 'custom.json'));
@@ -141,7 +150,8 @@ for (const name of ['tokens.json', 'tokens.blue.json']) {
       assert.deepEqual([...new Set([...svg.matchAll(/font-size="(\d+)"/g)].map((m) => Number(m[1])))], [expected * 2]);
       if (mode === 'read') {
         assert.match(await zip.file('ppt/slides/slide1.xml').async('string'), /sz="1000"/);
-        assert.match(await zip.file('ppt/slides/slide3.xml').async('string'), /sz="1200"/);
+        const table = (await zip.file('ppt/slides/slide3.xml').async('string')).match(/<a:tbl>[^]*<\/a:tbl>/)[0];
+        assert.deepEqual([...new Set([...table.matchAll(/ sz="(\d+)"/g)].map((m) => Number(m[1])))], [readTable * 100]);
       }
     };
     const base = await outputs(dir, tokens);
@@ -149,7 +159,7 @@ for (const name of ['tokens.json', 'tokens.blue.json']) {
     assert.match(base.print, /\[data-tick\] \{ font-size: 24px;/);
     assert.match(base.print, /th, td \{ font-size: var\(--cp-print-body\);/);
     await sizes('present', tokens.type.chart.px / 2);
-    await sizes('read', 12);
+    await sizes('read', readChart);
     tokens.type.chart.px = 36;
     const custom = await outputs(dir, tokens);
     assert.equal(custom.html, base.html);

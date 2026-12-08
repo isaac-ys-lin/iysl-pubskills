@@ -45,7 +45,7 @@ test('mode: read 的 story 由 CLI 自動改用閱讀字級，最小 10 pt，驗
     for (const name of Object.keys(zip.files).filter((n) => /^ppt\/(?:slides\/slide|charts\/chart)\d+\.xml$/.test(n))) {
       sizes.push(...[...(await zip.file(name).async('string')).matchAll(/\ssz="(\d+)"/g)].map((m) => Number(m[1])));
     }
-    assert.ok(sizes.includes(2200), '頁標題 22 pt');
+    assert.ok(sizes.includes(2000), '頁標題 20 pt');
     assert.ok(Math.min(...sizes) >= 1000, `最小字級 ${Math.min(...sizes) / 100} pt`);
     const checked = run(['evals/check.mjs', 'examples/story-read.json', 'evals/fixtures/example-script.md']);
     assert.equal(checked.status, 0, checked.stderr);

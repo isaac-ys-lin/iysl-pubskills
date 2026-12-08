@@ -74,7 +74,7 @@ test('帕累托只畫件數長條，累積值以文字標在上方', () => {
     { label: '甲', value: 8 }, { label: '乙', value: 2 }, { label: '丙', value: 0 },
   ] });
   assert.equal(model.crossing, 0);
-  assert.equal(model.rows[0].color, C.focus);
+  assert.equal(model.rows[0].color, C.emphasis);
   assert.equal(model.rows[1].color, C.gray);
   assert.match(svg, /累積 80%<\/text>/);
   assert.ok(!svg.includes('累積 累積'));

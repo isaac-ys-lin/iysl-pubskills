@@ -84,11 +84,13 @@ const inspectPalette = `
   import { render } from ${JSON.stringify(moduleUrl('svg'))};
   const names = ['甲', '乙', '丙', '丁'];
   const colors = categoryColors(names);
+  const hue = categoryColors(names, { hue: true });
   const share = prepare({ kind: 'share', categories: names, rows: [{ label: '總計', values: [1, 2, 3, 4] }] });
   const spec = { kind: 'heat', rowLabels: ['列'], colLabels: ['甲', '乙', '丙'], values: [[0, 3, 6]] };
   const heat = prepare(spec);
   console.log(JSON.stringify({
     limit: categoryLimit(), colors: [...colors.colors], folded: colors.folded,
+    hueLimit: categoryLimit(true), hueColors: [...hue.colors], hueFolded: hue.folded,
     share, heat, edges: heatBins([0, 6]).edges,
     explicitEdges: heatBins([0, 6], 2).edges, svg: render(spec),
   }));
@@ -96,12 +98,17 @@ const inspectPalette = `
 
 test('較短的分類與順序色盤限制折疊和圖例，所有圖形都有有效色碼', () => {
   const design = readDesign();
+  // 類別預設走灰階 series，palette: hue 才走 categorical；兩條色盤各自縮短，各自限制折疊。
+  design.color.series = design.color.series.slice(0, 2);
   design.color.categorical = design.color.categorical.slice(0, 2);
   design.color.ordered = design.color.ordered.slice(0, 3);
   const actual = result(withDesign(design, inspectPalette));
   assert.equal(actual.limit, 2);
   assert.deepEqual(actual.folded, ['丙', '丁']);
-  assert.deepEqual(actual.colors.map(([, color]) => color), [...design.color.categorical, design.color.other]);
+  assert.deepEqual(actual.colors.map(([, color]) => color), [...design.color.series, design.color.other]);
+  assert.equal(actual.hueLimit, 2);
+  assert.deepEqual(actual.hueFolded, ['丙', '丁']);
+  assert.deepEqual(actual.hueColors.map(([, color]) => color), [...design.color.categorical, design.color.other]);
   assert.deepEqual(actual.share.rows[0].segments.map((s) => s.value), [1, 2, 7]);
   assert.deepEqual(actual.heat.legend.map((item) => item.color), design.color.ordered);
   assert.deepEqual(actual.heat.cells[0].map((cell) => cell.color), design.color.ordered);

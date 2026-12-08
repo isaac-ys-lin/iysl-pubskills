@@ -14,19 +14,22 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const fixtures = join(root, 'tests', 'fixtures');
 const sources = { source: '虛構策略原稿' };
 
-test('簡報字級採標準商務階層且嚴格遞減：40/36/24/18/16/14/12/11 pt', () => {
+test('簡報字級採 √2 五階且逐階嚴格遞減：48/34/24/17/12 pt', () => {
   const { type } = loadTokens();
   const pt = (k) => (typeof type[k] === 'number' ? type[k] : type[k].px) / 2;
-  assert.deepEqual(
-    [pt('display'), pt('section'), pt('title'), pt('sub'), pt('body'), pt('chart'), pt('tableBody'), pt('label'), pt('source'), pt('minimum')],
-    [40, 36, 24, 18, 16, 14, 14, 12, 11, 11],
-  );
-  assert.ok(pt('sub') > pt('body'), '次標題大於內文');
+  const sizes = [pt('display'), pt('section'), pt('title'), pt('sub'), pt('body'), pt('chart'), pt('tableBody'), pt('label'), pt('source'), pt('minimum')];
+  assert.deepEqual(sizes, [48, 34, 24, 17, 17, 12, 12, 12, 12, 12]);
+  // 五階：每一階是下一階的 √2 倍（取整數 pt），階與階之間嚴格遞減；同一階的角色靠字重與顏色分層。
+  const rungs = [...new Set(sizes)];
+  assert.deepEqual(rungs, [48, 34, 24, 17, 12]);
+  assert.deepEqual(rungs, [4, 3, 2, 1, 0].map((step) => Math.round((type.scale.base / 2) * type.scale.ratio ** step)));
+  rungs.slice(1).forEach((size, i) => assert.ok(rungs[i] > size, `第 ${i + 1} 階 ${rungs[i]} pt 大於下一階 ${size} pt`));
+  assert.equal(pt('sub'), pt('body'), '次標題與內文同一階');
   assert.ok(pt('body') > pt('chart'), '內文大於圖表字級');
-  assert.ok(pt('label') > pt('source'), '標籤大於頁底來源註解');
+  assert.equal(pt('label'), pt('source'), '標籤與頁底來源註解同一階');
 });
 
-test('用色紀律：標題墨黑、內文近黑不染藍、focus 欄位改用柔和暖底與頂部色條', async () => {
+test('用色紀律：標題墨黑、內文近黑不染藍、focus 欄位改用淡灰底與頂部色條', async () => {
   const story = {
     title: '用色測試',
     pages: [
@@ -42,14 +45,15 @@ test('用色紀律：標題墨黑、內文近黑不染藍、focus 欄位改用�
   const s2 = await zip.file('ppt/slides/slide2.xml').async('string');
   const s3 = await zip.file('ppt/slides/slide3.xml').async('string');
   const shapeOf = (xml, text) => [...xml.matchAll(/<p:sp>[\s\S]*?<\/p:sp>/g)].map((m) => m[0]).find((sp) => sp.includes(`<a:t>${text}</a:t>`));
-  // Process focus body uses dark ink (171717), never focus blue (1E3A7A).
-  assert.match(shapeOf(s1, '專注核心正文'), /val="171717"/);
+  // Process focus body uses dark ink (1A1A1A), never focus blue (1E3A7A).
+  assert.match(shapeOf(s1, '專注核心正文'), /val="1A1A1A"/);
   assert.doesNotMatch(shapeOf(s1, '專注核心正文'), /val="1E3A7A"/);
-  // Columns focus uses warm surface fill (F6F5F1) + dark heading, not blue heading wall.
-  assert.match(s2, /val="F6F5F1"/);
-  assert.match(shapeOf(s2, '焦點中欄'), /val="171717"/);
+  // Columns focus uses the wash fill (F5F5F5; the warm surface F6F5F1 is gone) + dark heading, not blue heading wall.
+  assert.match(s2, /val="F5F5F5"/);
+  assert.doesNotMatch(s2, /val="F6F5F1"/);
+  assert.match(shapeOf(s2, '焦點中欄'), /val="1A1A1A"/);
   // List focus uses dark heading with left focus bar.
-  assert.match(shapeOf(s3, '焦點項目'), /val="171717"/);
+  assert.match(shapeOf(s3, '焦點項目'), /val="1A1A1A"/);
   assert.match(s3, /val="1E3A7A"/);
 });
 
@@ -146,7 +150,10 @@ test('高階主管混合模式：present 支援雙層重點、panels（含 figur
   }
   const s1 = await zip.file('ppt/slides/slide1.xml').async('string');
   assert.ok(s1.includes('未提供：缺值指標'), 'scorecard 缺值進來源列');
-  assert.match(s1, /val="F6F5F1"/, 'scorecard 頂部座標帶用暖底');
+  // The strip spans the 1720 px content width (10922000 EMU); the focused card below shares its wash, so pick the strip by width.
+  const strip = [...s1.matchAll(/<p:sp>[\s\S]*?<\/p:sp>/g)].map((m) => m[0]).find((sp) => /<a:ext cx="10922000"/.test(sp) && !sp.includes('<a:t>'));
+  assert.match(strip, /val="F5F5F5"/, 'scorecard 頂部座標帶用淡灰底');
+  assert.doesNotMatch(s1, /val="F6F5F1"/, '暖底已從工作層移除');
   const s4 = await zip.file('ppt/slides/slide4.xml').async('string');
   assert.ok(s4.includes('↓') && s4.includes('現有基礎') && s4.includes('2027 延伸'));
 });

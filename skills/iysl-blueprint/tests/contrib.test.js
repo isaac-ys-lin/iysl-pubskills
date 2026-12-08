@@ -53,8 +53,8 @@ test('categoryColors：放得下的圖一律上色，超出共用色盤的類別
   const r = categoryColors(['甲', '戊'], { order });
   assert.deepEqual(r.folded, []);
   assert.deepEqual(r.borrowed, ['戊']);
-  assert.equal(r.colors.get('甲'), C.categorical[0]);
-  assert.ok(C.categorical.includes(r.colors.get('戊')));
+  assert.equal(r.colors.get('甲'), C.series[0]);
+  assert.ok(C.series.includes(r.colors.get('戊')));
   assert.notEqual(r.colors.get('戊'), r.colors.get('甲'));
   assert.equal(r.colors.has('其他'), false);
 });

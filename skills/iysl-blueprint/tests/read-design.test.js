@@ -12,6 +12,9 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const url = (file) => JSON.stringify(new URL(`../${file}`, import.meta.url).href);
 const sources = { source: '虛構測試文字稿' };
 const EMU = 914400 / 144;
+// The work layer draws every frame on its slide.gridPx grid: a top or left edge lands on the nearest grid line.
+const GRID = JSON.parse(readFileSync(path.join(root, 'design/tokens.json'), 'utf8')).slide.gridPx;
+const snap = (px) => Math.round(px / GRID) * GRID;
 
 function child(code, mode) {
   const env = { ...process.env };
@@ -46,8 +49,15 @@ test('閱讀設計層：字級、上下邊界與新字級鍵只在閱讀模式�
     console.log(JSON.stringify({ title: t.type.title.px, body: t.type.body.px, label: t.type.label.px, chart: t.type.chart?.px, source: t.type.source?.px, minimum: t.type.minimum, margin: t.margin, capacity: t.capacity }));`;
   const present = JSON.parse(readFileSync(path.join(root, 'design/tokens.json'), 'utf8'));
   const read = child(code, 'read');
-  assert.deepEqual({ ...read, margin: undefined, capacity: undefined }, { title: 44, body: 28, label: 24, chart: 24, source: 20, minimum: 20, margin: undefined, capacity: undefined });
-  assert.deepEqual(read.margin, { ...present.margin, top: 45, bottom: 40, ledeGap: 42, takeawayGap: 42 });
+  // The work layer states its own read sizes and margins under "read"; they win over design/read.json.
+  assert.deepEqual({ ...read, margin: undefined, capacity: undefined }, { title: 40, body: 28, label: 20, chart: 20, source: 20, minimum: 20, margin: undefined, capacity: undefined });
+  assert.deepEqual(read.margin, { ...present.margin, top: 44, bottom: 40, ledeGap: 40, takeawayGap: 40 });
+  assert.deepEqual(read.margin, { ...present.margin, ...present.read.margin });
+  // A layer without a "read" block keeps the shared design/read.json sizes and margins.
+  const blue = JSON.parse(readFileSync(path.join(root, 'design/tokens.blue.json'), 'utf8'));
+  const blueRead = child(code.replace('loadTokens()', "loadTokens('design/tokens.blue.json')"), 'read');
+  assert.deepEqual({ ...blueRead, margin: undefined, capacity: undefined }, { title: 44, body: 28, label: 24, chart: 24, source: 20, minimum: 20, margin: undefined, capacity: undefined });
+  assert.deepEqual(blueRead.margin, { ...blue.margin, top: 45, bottom: 40, ledeGap: 42, takeawayGap: 42 });
   assert.deepEqual(read.capacity, {
     summary: [2, 6], summaryBody: 10, list: [3, 8], listBody: 3, numbers: [2, 8], numbersNote: 3,
     compare: [2, 5], compareRows: 8, process: [3, 8], columns: [2, 5], columnsBody: 6, tableRows: 12, closeRows: 12,
@@ -60,7 +70,7 @@ test('閱讀設計層：字級、上下邊界與新字級鍵只在閱讀模式�
   assert.equal(base.title, present.type.title.px);
 });
 
-test('閱讀版範例：標題 22 pt、正文 14 pt、標籤 12 pt、圖表 12 pt、來源與頁碼 10 pt 同一行，上下邊界 8／7 mm', async () => {
+test('閱讀版範例：標題 20 pt、正文 14 pt、標籤 10 pt、圖表 10 pt、來源與頁碼 10 pt 同一行，上下邊界 8／7 mm', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'blueprint-read-design-'));
   try {
     const story = JSON.parse(readFileSync(path.join(root, 'examples/story-read.json'), 'utf8'));
@@ -71,14 +81,15 @@ test('閱讀版範例：標題 22 pt、正文 14 pt、標籤 12 pt、圖表 12 p
     for (let n = 2; n <= total; n++) {
       const page = story.pages[n - 1], boxes = shapes(await zip.file(`ppt/slides/slide${n}.xml`).async('string'));
       const title = boxes.find((s) => s.text === page.claim);
-      assert.deepEqual([...new Set(title.sizes)], [2200], `第 ${n} 頁標題`);
-      assert.ok(Math.abs(title.y - (45 + 24 + 28)) < 1, `第 ${n} 頁標題 y ${title.y}`);
+      assert.deepEqual([...new Set(title.sizes)], [2000], `第 ${n} 頁標題`);
+      // Top margin 44 px, one 20 px header label, 28 px title gap.
+      assert.ok(Math.abs(title.y - snap(44 + 20 + 28)) < 1, `第 ${n} 頁標題 y ${title.y}`);
       const pageNo = boxes.find((s) => s.text === `${n} / ${total}`), source = boxes.find((s) => s.text === `資料來源：${page.sources.source}`);
       assert.deepEqual([...new Set([...pageNo.sizes, ...source.sizes])], [1000], `第 ${n} 頁來源與頁碼`);
       assert.equal(pageNo.y, source.y, `第 ${n} 頁頁碼與來源同一行`);
       // One source row of 20 px × 1.45 above the 7 mm bottom margin.
-      assert.ok(Math.abs(pageNo.y - (1080 - 40 - 20 * 1.45)) < 1, `第 ${n} 頁頁碼 y ${pageNo.y}`);
-      if (page.kicker) assert.deepEqual([...new Set(boxes.find((s) => s.text === page.kicker).sizes)], [1200], `第 ${n} 頁頁首`);
+      assert.ok(Math.abs(pageNo.y - snap(1080 - 40 - 20 * 1.45)) < 1, `第 ${n} 頁頁碼 y ${pageNo.y}`);
+      if (page.kicker) assert.deepEqual([...new Set(boxes.find((s) => s.text === page.kicker).sizes)], [1000], `第 ${n} 頁頁首`);
     }
     const evidence = shapes(await zip.file('ppt/slides/slide3.xml').async('string'));
     assert.ok(evidence.find((s) => s.text === story.pages[2].note.replaceAll('\n', '')).sizes.every((sz) => sz === 1400), '證據頁 note 正文 14 pt');
@@ -86,17 +97,17 @@ test('閱讀版範例：標題 22 pt、正文 14 pt、標籤 12 pt、圖表 12 p
     assert.ok(charts.length > 0);
     for (const name of charts) {
       const sizes = [...(await zip.file(name).async('string')).matchAll(/\ssz="(\d+)"/g)].map((m) => Number(m[1]));
-      assert.deepEqual([...new Set(sizes)], [1200], `${name} 圖表文字 12 pt`);
+      assert.deepEqual([...new Set(sizes)], [1000], `${name} 圖表文字 10 pt`);
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test('閱讀版標題以 22 pt 估算：兩行不警告、三行警告；同一句在簡報版 28 pt 已是三行', async () => {
+test('閱讀版標題以 20 pt 估算：兩行不警告、三行警告；同一句在簡報版 24 pt 已是三行', async () => {
   const list = (claim) => ({ type: 'list', claim, sources, visual: { items: [{ heading: '甲' }, { heading: '乙' }, { heading: '丙' }] } });
-  // Wraps at 95% of the 1720 px inner width; one CJK character is as wide as its px: 37 per line at 44 px, 29 at 56 px.
-  const twoLines = '標'.repeat(37 * 2), threeLines = '標'.repeat(37 * 2 + 1);
+  // Wraps at 95% of the 1720 px inner width; one CJK character is as wide as its px: 40 per line at 40 px, 34 at 48 px.
+  const twoLines = '標'.repeat(40 * 2), threeLines = '標'.repeat(40 * 2 + 1);
   const claimWarn = (warnings) => warnings.filter((w) => /^第 1 頁 claim：估算/.test(w));
   assert.deepEqual(claimWarn(readWarnings([list(twoLines)])), []);
   assert.match(claimWarn(readWarnings([list(threeLines)])).join('\n'), /估算 3 行，上限 2 行/);
@@ -224,15 +235,17 @@ test('閱讀版用精確行距排字，與高度估算一致；標題到 lede、
     const boxes = spaced(await (await JSZip.loadAsync(readFileSync(out))).file('ppt/slides/slide1.xml').async('string'));
     const find = (text) => boxes.find((s) => s.text === text);
     const title = find(page.claim), lede = find(page.lede), body = find(page.visual.items[0].body), takeaway = find('兩個方向都要做，先做甲。');
-    // 44 px × 1.25 = 27.5 pt; 28 px × 1.45 = 20.3 pt; 24 px × 1.45 = 17.4 pt. No box keeps a multiple.
-    assert.deepEqual(title.pts, [2750]);
+    // 40 px × 1.25 = 25 pt; 28 px × 1.45 = 20.3 pt; 20 px × 1.45 = 14.5 pt. No box keeps a multiple.
+    assert.deepEqual(title.pts, [2500]);
     assert.deepEqual(body.pts, [2030]);
-    assert.deepEqual(takeaway.pts, [1740]);
+    assert.deepEqual(takeaway.pts, [1450]);
     assert.ok(boxes.every((s) => s.pct.length === 0), JSON.stringify(boxes.filter((s) => s.pct.length)));
     const line = 28 * 1.45;
     assert.ok(lede.y - (title.y + title.h) >= line, `標題到 lede ${lede.y - (title.y + title.h)} px`);
     assert.ok(takeaway.y - (body.y + body.h) >= line, `正文到 takeaway ${takeaway.y - (body.y + body.h)} px`);
-    const { margin } = JSON.parse(readFileSync(path.join(root, 'design/read.json'), 'utf8'));
+    // The gaps this layer reads with: design/read.json, overridden by the layer's own "read" block.
+    const margin = { ...JSON.parse(readFileSync(path.join(root, 'design/read.json'), 'utf8')).margin,
+      ...JSON.parse(readFileSync(path.join(root, 'design/tokens.json'), 'utf8')).read?.margin };
     assert.ok(margin.ledeGap >= line && margin.takeawayGap >= line);
 
     const present = (await build({ title: '行距測試', pages: [page] })).buffer;

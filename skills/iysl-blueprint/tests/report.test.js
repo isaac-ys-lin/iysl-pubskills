@@ -132,7 +132,7 @@ test('列印版心：白紙 A4、學者邊、頁尾頁碼、列印字級，螢�
   // 列印字級與欄寬。
   const media = print.slice(print.indexOf('@media print'));
   assert.match(media, /:root \{[^}]*--cp-print-indent: 28mm; --cp-print-gutter: 11mm;[^}]*--cp-print-body: 12pt; --cp-print-leading: 18pt; --cp-print-heading: 24pt;[^}]*--cp-print-sub: 14pt; --cp-print-small: 10pt;/);
-  assert.match(media, /html \{[^}]*background: #fff;[^}]*font-size: var\(--cp-print-body\); line-height: var\(--cp-print-leading\);/);
+  assert.match(media, /html \{[^}]*background: #FFFFFF;[^}]*font-size: var\(--cp-print-body\); line-height: var\(--cp-print-leading\);/);
   assert.match(media, /body \{[^}]*padding: 0 var\(--cp-print-gutter\) 0 var\(--cp-print-indent\);/);
   assert.match(media, /h2 \{ font-size: var\(--cp-print-heading\);/);
   assert.match(media, /h3 \{ font-size: var\(--cp-print-sub\);/);
@@ -204,9 +204,10 @@ test('驗收器略過產生器加的圖表標籤，正文裡原稿沒有的編�
 });
 
 test('列印字級與邊界來自設計層 print 區塊，缺少時用預設值', () => {
-  for (const name of ['tokens.json', 'tokens.blue.json']) {
+  // 工作層另外寫明列印紙色；其他設計層不寫，載入時補上預設的 #fff。
+  for (const [name, paper] of [['tokens.json', { paper: '#FFFFFF' }], ['tokens.blue.json', {}]]) {
     const { print } = JSON.parse(file(`design/${name}`));
-    assert.deepEqual(print, { margin: { top: 12, right: 14, bottom: 15, left: 22, indent: 28, gutter: 11 },
+    assert.deepEqual(print, { ...paper, margin: { top: 12, right: 14, bottom: 15, left: 22, indent: 28, gutter: 11 },
       type: { body: 12, leading: 18, heading: 24, sub: 14, small: 10, cover: 30, summary: 16 } });
   }
   const tokens = loadTokens();
@@ -214,7 +215,8 @@ test('列印字級與邊界來自設計層 print 區塊，缺少時用預設值'
   const dir = mkdtempSync(path.join(tmpdir(), 'blueprint-print-'));
   try {
     writeFileSync(path.join(dir, 'bare.json'), JSON.stringify(bare));
-    assert.deepEqual(loadTokens(path.join(dir, 'bare.json')).print, print);
+    assert.deepEqual(loadTokens(path.join(dir, 'bare.json')).print, { ...print, paper: '#fff' });
+    assert.equal(loadTokens('design/tokens.blue.json').print.paper, '#fff');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

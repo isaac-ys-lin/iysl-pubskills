@@ -66,13 +66,16 @@ test('categoryColors: same category, same color across charts', () => {
   const a = categoryColors(['通勤', '購物', '休閒', '接駁'], { order });
   const b = categoryColors(['休閒', '接駁', '通勤'], { order });
   for (const name of ['通勤', '休閒', '接駁']) assert.equal(a.colors.get(name), b.colors.get(name));
-  assert.equal(a.colors.get('通勤'), C.categorical[0]);
+  assert.equal(a.colors.get('通勤'), C.series[0]);
+  // 類別預設用灰階 series；圖表指定 palette: hue 才用色相。
+  assert.equal(categoryColors(['通勤', '購物', '休閒', '接駁'], { order, hue: true }).colors.get('通勤'), C.categorical[0]);
 });
 
 test('categoryColors: "其他" is decided by name, not position', () => {
   const r = categoryColors(['通勤', '其他', '購物']);
   assert.equal(r.colors.get('其他'), C.other);
-  assert.equal(r.colors.get('購物'), C.categorical[1]);
+  assert.equal(r.colors.get('購物'), C.series[1]);
+  assert.equal(categoryColors(['通勤', '其他', '購物'], { hue: true }).colors.get('購物'), C.categorical[1]);
 });
 
 test('categoryColors: beyond 4 categories fold into 其他, chosen by shared order not size', () => {

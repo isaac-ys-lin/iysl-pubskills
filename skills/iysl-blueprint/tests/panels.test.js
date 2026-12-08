@@ -56,6 +56,9 @@ function shapes(xml) {
 }
 
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1, `${msg}：${a} ≠ ${b}`);
+// Every edge the work layer draws lands on its slide.gridPx grid, so a ratio between two widths holds to within one grid step.
+const GRID = JSON.parse(readFileSync(path.join(root, 'design/tokens.json'), 'utf8')).slide.gridPx;
+const nearOnGrid = (a, b, msg) => assert.ok(Math.abs(a - b) <= GRID, `${msg}：${a} ≠ ${b}`);
 
 test('panels：圖表加表格、清單加文字兩頁可建檔，每格有標題、內容與註，split 3:2 時左格寬為右格 1.5 倍', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'blueprint-panels-'));
@@ -68,12 +71,13 @@ test('panels：圖表加表格、清單加文字兩頁可建檔，每格有標�
     const one = shapes(await zip.file('ppt/slides/slide1.xml').async('string'));
     const titles = chartPage.visual.items.map((it) => one.find((s) => s.text === it.title));
     for (const t of titles) {
-      assert.deepEqual([...new Set(t.sizes)], [1200], `格標題 12 pt：${t.text}`);
-      assert.ok(t.colors.includes('171717'), `格標題用正文色：${t.text}`);
+      assert.deepEqual([...new Set(t.sizes)], [1000], `格標題 10 pt：${t.text}`);
+      assert.ok(t.colors.includes('1A1A1A'), `格標題用正文色：${t.text}`);
     }
-    const dividers = one.filter((s) => s.line && s.colors.includes('E3E3E6'));
+    const dividers = one.filter((s) => s.line && s.colors.includes('C4C4C4'));
     assert.equal(dividers.length, 2, '兩格頂線，來源列不畫橫線');
-    near(titles[0].w, titles[1].w * 1.5, '左格寬為右格 1.5 倍');
+    nearOnGrid(titles[0].w, titles[1].w * 1.5, '左格寬為右格 1.5 倍');
+    for (const t of titles) assert.ok([t.x, t.x + t.w].every((edge) => edge % GRID === 0), `格標題貼齊 ${GRID} px 格線：${t.x}、${t.x + t.w}`);
     assert.ok(titles[0].x + titles[0].w < titles[1].x, '兩格不重疊');
     const chart = one.find((s) => s.chart), table = one.find((s) => s.table);
     assert.ok(chart && table, '左格原生圖表、右格原生表格');
@@ -83,7 +87,7 @@ test('panels：圖表加表格、清單加文字兩頁可建檔，每格有標�
     assert.ok(chart.y > titles[0].y && table.y > titles[1].y, '圖表與表格在格標題下方');
     for (const [i, it] of chartPage.visual.items.entries()) {
       const note = one.find((s) => s.text === it.note);
-      assert.deepEqual([...new Set(note.sizes)], [1200], `第 ${i + 1} 格註 12 pt`);
+      assert.deepEqual([...new Set(note.sizes)], [1000], `第 ${i + 1} 格註 10 pt`);
       near(note.x, titles[i].x, `第 ${i + 1} 格註對齊`);
       assert.ok(note.y > (i ? table : chart).y, `第 ${i + 1} 格註在內容下方`);
     }
