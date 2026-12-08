@@ -25,5 +25,8 @@
   },
   "engines": {
     "node": ">=22"
+  },
+  "devDependencies": {
+    "apca-w3": "0.1.9"
   }
 }

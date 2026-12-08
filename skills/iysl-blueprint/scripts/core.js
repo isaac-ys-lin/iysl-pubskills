@@ -6,6 +6,8 @@ const tokens = loadTokens();
 
 export const T = tokens;
 export const C = tokens.color;
+// Unaccented data marks. Layers predating this role retain their original series color.
+export const MARK = C.mark ?? C.focus;
 export const FONT_FAMILY = [...tokens.font.latin, ...tokens.font.cjk, 'sans-serif']
   .map((f) => (f.includes(' ') ? `'${f}'` : f)).join(', ');
 // Inside PowerPoint every run uses one font, font.slide in the design layer. The default, Microsoft JhengHei,
@@ -239,6 +241,20 @@ export function prepare(spec, opts = {}) {
   return fn(spec, model, opts);
 }
 
+KINDS.swimlane = (spec, model) => {
+  need(Array.isArray(spec.steps) && spec.steps.length >= 2, 'swimlane 至少需要兩個依序發生的步驟');
+  for (const step of spec.steps) {
+    need(step && ['owner', 'label'].every(key => typeof step[key] === 'string' && step[key].trim()), 'swimlane 每一步需要原稿可核對的 owner 與 label');
+  }
+  model.steps = spec.steps.map(step => ({ owner: step.owner.trim(), label: step.label.trim() }));
+  model.owners = [...new Set(model.steps.map(step => step.owner))];
+  need(model.owners.length >= 2, '同一角色的步驟請用 process；泳道圖需要跨角色交接');
+  if (spec.focus !== undefined) need(Number.isInteger(spec.focus) && spec.focus >= 0 && spec.focus < model.steps.length, 'swimlane 的 focus 必須是有效的步驟索引');
+  model.focus = spec.focus;
+  if (model.steps.length > 6 || model.owners.length > 4) model.warnings.push('泳道圖超過 6 步或 4 個角色，請檢查標籤空間或依交接點拆段');
+  return model;
+};
+
 KINDS.rank = (spec, m) => {
   need(Array.isArray(spec.rows) && spec.rows.length, 'rank 需要 rows');
   for (const r of spec.rows) need(typeof r.label === 'string' && numOrNull(r.value), `rank 的資料格式不對：${JSON.stringify(r)}`);
@@ -252,7 +268,7 @@ KINDS.rank = (spec, m) => {
   m.axis = niceTicks(Math.min(0, ...vals), Math.max(0, ...vals), 4);
   m.rows = rows.map((r) => ({
     label: r.label, value: r.value, text: fmt(m)(r.value), focus: focuses.includes(r.label),
-    color: !focuses.length || focuses.includes(r.label) ? C.focus : C.gray,
+    color: !focuses.length ? MARK : focuses.includes(r.label) ? C.focus : C.gray,
   }));
   return m;
 };
@@ -275,7 +291,7 @@ function series(spec, m, opts, tickCount) {
   m.series = spec.series.map((s) => {
     s.values.forEach((v, i) => v === null && m.missing.push(`${s.name}／${spec.x[i]}`));
     const focus = spec.focus ? s.name === spec.focus : single;
-    const color = cats ? cats.colors.get(s.name) ?? C.other : focus ? C.focus : C.gray;
+    const color = cats ? cats.colors.get(s.name) ?? C.other : !spec.focus ? MARK : focus ? C.focus : C.gray;
     const last = s.values.findLastIndex(isNum);
     let peak = -1;
     if (focus) {
@@ -294,7 +310,7 @@ KINDS.line = (spec, m, opts) => series(spec, m, opts, 4);
 
 KINDS.multiples = (spec, m, opts) => {
   series({ ...spec, focus: undefined }, m, opts, 2);
-  for (const s of m.series) Object.assign(s, { color: C.focus, width: tokens.stroke.focusLine, peak: -1 });
+  for (const s of m.series) Object.assign(s, { color: MARK, width: tokens.stroke.focusLine, peak: -1 });
   if (m.series.length > 6) m.warnings.push(`小倍數有 ${m.series.length} 格，超過 6 格會很擠`);
   return m;
 };
@@ -471,7 +487,7 @@ KINDS.scatter = (spec, m) => {
   m.xAxis = niceTicks(Math.min(...xs), Math.max(...xs), 4);
   m.yAxis = niceTicks(Math.min(...ys), Math.max(...ys), 3);
   if (spec.focus && !pts.some((p) => p.label === spec.focus)) m.warnings.push(`focus「${spec.focus}」不在資料裡`);
-  m.points = pts.map((p) => ({ ...p, focus: p.label === spec.focus, color: !spec.focus || p.label === spec.focus ? C.focus : C.gray }));
+  m.points = pts.map((p) => ({ ...p, focus: p.label === spec.focus, color: !spec.focus ? MARK : p.label === spec.focus ? C.focus : C.gray }));
   return m;
 };
 
@@ -490,7 +506,7 @@ KINDS.matrix = (spec, m) => {
   for (const p of pts) if (p.x === m.split.x || p.y === m.split.y) m.warnings.push(`「${p.label}」剛好在分割線上，請調整 split 或資料`);
   m.points = pts.map((p) => {
     const focus = m.priority ? quadrantOf(p) === m.priority : false;
-    return { ...p, quadrant: quadrantOf(p), focus, color: !m.priority || focus ? C.focus : C.gray };
+    return { ...p, quadrant: quadrantOf(p), focus, color: !m.priority ? MARK : focus ? C.focus : C.gray };
   });
   return m;
 };

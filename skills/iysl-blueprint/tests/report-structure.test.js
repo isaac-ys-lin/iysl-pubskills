@@ -54,13 +54,13 @@ test('列印：第一頁容器出血並以分頁結束，節不換頁，節標�
   assert.match(css, /\.section-heading \{[^}]*break-inside: avoid; break-after: avoid/);
 });
 
-test('列印：callout 是 24 pt 強調色、無框無底色的引言；螢幕仍是色框', () => {
+test('列印：callout 是 24 pt 結構墨色、無框無底色的引言；螢幕仍是色框', () => {
   const css = themeCss();
   const screen = css.slice(0, css.indexOf('@page'));
   assert.match(screen, /\.callout \{[^}]*padding: 20px 24px; background: var\(--cp-tint\);/);
   const print = printCss();
   assert.match(print, /\.callout \{[^}]*padding: 0;[^}]*background: none;[^}]*border: 0;/);
-  assert.match(print, /\.callout p \{[^}]*font-size: var\(--cp-print-heading\);[^}]*line-height: [\d.]+;[^}]*color: var\(--cp-accent\)/);
+  assert.match(print, /\.callout p \{[^}]*font-size: var\(--cp-print-heading\);[^}]*line-height: [\d.]+;[^}]*color: var\(--cp-structure\)/);
   // 字重 400 才讀得出是引言，不像另一個節標題。
   assert.match(print, /\.callout p \{[^}]*font-weight: 400;/);
 });

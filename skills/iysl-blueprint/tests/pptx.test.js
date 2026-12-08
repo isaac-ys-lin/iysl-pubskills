@@ -279,7 +279,7 @@ test('positive delta uses the design-layer sign in PowerPoint and SVG', async ()
   assert.ok(svg.includes(`${T.delta.signs.increase}210`));
 });
 
-test('close uses the dark background, white bold tasks, right-aligned muted owners/dates and readable footer', async () => {
+test('close uses paper background, ink bold tasks, right-aligned muted owners/dates and readable footer', async () => {
   const rows = [{ task: '提出草案', owner: '營運科', due: '月底' }, { task: '確認範圍', owner: '規劃科' }];
   const pages = [{ type: 'cover', claim: '封面' }, { type: 'close', claim: '決議', visual: { rows }, sources: { source: '會議決議' } },
     ...['owner', 'due'].map((omit) => ({ type: 'close', claim: '決議', visual: { rows: rows.map((r) => Object.fromEntries(Object.entries(r).filter(([key]) => key !== omit))) } }))];
@@ -287,18 +287,18 @@ test('close uses the dark background, white bold tasks, right-aligned muted owne
   assert.deepEqual(warnings, []);
   const cover = await xml(zip, 'ppt/slides/slide1.xml'), root = await xml(zip, 'ppt/slides/slide2.xml');
   assert.equal(value(one(cover, 'p:bg'), 'a:srgbClr'), hex(C.cover ? C.onDark[0] : C.dark));
-  assert.equal(value(one(root, 'p:bg'), 'a:srgbClr'), hex(C.dark));
+  assert.equal(value(one(root, 'p:bg'), 'a:srgbClr'), hex(C.closePaper));
   for (const text of ['提出草案', '確認範圍']) {
     const s = shapeText(root, text);
-    assert.ok(nodes(s, 'a:rPr').every((r) => r.attrs.b === '1' && value(r, 'a:srgbClr') === hex(C.onDark[0])));
+    assert.ok(nodes(s, 'a:rPr').every((r) => r.attrs.b === '1' && value(r, 'a:srgbClr') === hex(C.title)));
   }
   for (const text of ['營運科', '規劃科', '月底', '資料來源：會議決議', '2 / 4']) {
     const s = shapeText(root, text);
-    assert.ok(nodes(s, 'a:rPr').every((r) => value(r, 'a:srgbClr') === hex(C.onDark[1])));
+    assert.ok(nodes(s, 'a:rPr').every((r) => value(r, 'a:srgbClr') === hex(C.textSecondary)));
     if (!text.startsWith('資料來源')) assert.ok(nodes(s, 'a:pPr').every((r) => r.attrs.algn === 'r'));
   }
   for (const s of nodes(root, 'p:sp').filter((s) => nodes(s, 'a:prstGeom').some((g) => g.attrs.prst === 'line'))) {
-    assert.equal(value(one(s, 'a:ln'), 'a:srgbClr'), hex(C.onDark[1]));
+    assert.equal(value(one(s, 'a:ln'), 'a:srgbClr'), hex(C.textSecondary));
     assert.equal(Number(one(s, 'a:ln').attrs.w), T.stroke.axis / T.slide.pxPerPt * 12700);
   }
   assert.ok(!textOf(await xml(zip, 'ppt/slides/slide3.xml')).includes('負責人'));
@@ -314,12 +314,15 @@ test('compare highlights the complete recommended column and leaves unselected h
   const { zip, warnings } = await deck([page, plain]);
   assert.deepEqual(warnings, []);
   const root = await xml(zip, 'ppt/slides/slide1.xml'), shapes = nodes(root, 'p:sp');
-  const header = shapes.filter((s) => shapeFill(s).includes(hex(C.focus))), cells = shapes.filter((s) => shapeFill(s).includes(hex(C.tint)));
-  assert.equal(header.length, 1); assert.equal(cells.length, 2);
-  const h = geometry(header[0]);
+  const bars = shapes.filter((s) => shapeFill(s).includes(hex(C.focus)));
+  assert.equal(bars.length, 1);
+  near(geometry(bars[0]).h, T.stroke.focusRule, 'thin emphasis rule');
+  const [header, ...cells] = shapes.filter((s) => shapeFill(s).includes(hex(C.tint)));
+  assert.equal(cells.length, 2);
+  const h = geometry(header);
   for (const label of ['方案乙　建議', '優先試行']) {
     const s = shapeText(root, label), g = geometry(s);
-    assert.ok(nodes(s, 'a:rPr').every((r) => value(r, 'a:srgbClr') === hex(C.onDark[0])));
+    assert.ok(nodes(s, 'a:rPr').every((r) => [C.focus, C.text, C.textSecondary].map(hex).includes(value(r, 'a:srgbClr'))));
     assert.ok(g.x >= h.x && g.x + g.w <= h.x + h.w + 0.01 && g.y >= h.y && g.y + g.h <= h.y + h.h + 0.01, `${label}: text inside solid header`);
   }
   for (const [i, s] of cells.entries()) {
@@ -346,11 +349,11 @@ test('numbers sit centered below one-line and two-line titles', async () => {
   }
 });
 
-test('dark closing lede uses a readable onDark color', async () => {
+test('closing lede is readable on paper', async () => {
   const { zip } = await deck([{ type: 'close', claim: '收尾', lede: '執行說明', visual: { rows: [{ task: '完成交接' }] } }]);
   const lede = shapeText(await xml(zip, 'ppt/slides/slide1.xml'), '執行說明');
-  assert.equal(one(lede, 'a:srgbClr').attrs.val, hex(C.onDark[1]));
-  assert.ok(contrast(C.onDark[1], C.dark) >= 4.5);
+  assert.equal(one(lede, 'a:srgbClr').attrs.val, hex(C.textSecondary));
+  assert.ok(contrast(C.textSecondary, C.closePaper) >= 4.5);
 });
 
 test('columns and process anchor below the lede while flow retains its centered band', async () => {

@@ -59,7 +59,7 @@ function stageProseEntries(page) {
     });
     return out;
   }
-  for (const [listKey, fields] of [['items', ['heading', 'body']], ['cards', ['heading', 'body']], ['nodes', ['heading', 'body']], ['pairs', ['from', 'to']], ['steps', ['heading', 'body']]]) {
+  for (const [listKey, fields] of [['items', ['heading', 'body']], ['cards', ['heading', 'body']], ['nodes', ['heading', 'body']], ['pairs', ['from', 'to']], ['steps', ['heading', 'body', 'label']]]) {
     if (!Array.isArray(v[listKey])) continue;
     v[listKey].forEach((item, idx) => {
       if (!item || typeof item !== 'object') return;
@@ -71,7 +71,7 @@ function stageProseEntries(page) {
 
 function modelPictureNumbers(spec, categoryOrder) {
   const model = prepare(spec, { categoryOrder });
-  const labels = visibleText(model, 'visual').filter(({ path }) => /\.(?:text|texts|\w*Text|label|name|x|periods|rowLabels|colLabels|xLabel|yLabel)(?:\[\d+\])?$/.test(path)
+  const labels = visibleText(model, 'visual').filter(({ path }) => /\.(?:text|texts|\w*Text|label|name|owner|x|periods|rowLabels|colLabels|xLabel|yLabel)(?:\[\d+\])?$/.test(path)
     && !(spec.kind === 'slope' && spec.native !== false && path.endsWith('.delta.text')));
   const out = labels.flatMap(({ text }) => numbers(text));
   if (model.kind === 'funnel') for (const step of model.steps) {
@@ -134,11 +134,11 @@ export async function check(story, script, { baseDir = '.' } = {}) {
     if (typeof page.sources?.source !== 'string' || !page.sources.source.trim()) {
       throw new Error(`第 ${n} 頁 sources.source 缺少資料來源；請填文字稿名稱，虛構稿也要註明。`);
     }
-    if (!original.length && page.type === 'evidence' && page.visual.kind !== 'table' && !isFigure(page.visual)) {
-      throw new Error(`第 ${n} 頁：文字稿沒有可核對的數字，不能放量化圖表；請改用 statement、compare、close 或純文字 table。`);
+    if (!original.length && page.type === 'evidence' && !['table', 'swimlane'].includes(page.visual.kind) && !isFigure(page.visual)) {
+      throw new Error(`第 ${n} 頁：文字稿沒有可核對的數字，不能放量化圖表；請改用 statement、compare、close、泳道圖或純文字 table。`);
     }
-    if (!original.length && page.type === 'panels' && page.visual.items.some((cell) => cell.visual && typeof cell.visual === 'object' && cell.visual.kind && cell.visual.kind !== 'table')) {
-      throw new Error(`第 ${n} 頁：文字稿沒有可核對的數字，panels 內不能放量化圖表；請改用文字、清單、重點、自畫圖或純文字 table。`);
+    if (!original.length && page.type === 'panels' && page.visual.items.some((cell) => cell.visual && typeof cell.visual === 'object' && cell.visual.kind && !['table', 'swimlane'].includes(cell.visual.kind))) {
+      throw new Error(`第 ${n} 頁：文字稿沒有可核對的數字，panels 內不能放量化圖表；請改用文字、清單、重點、自畫圖、泳道圖或純文字 table。`);
     }
     const allowed = [...original, ...calculations(page, original, n)];
     // panels' split is a width ratio, not a measurement.
@@ -209,23 +209,28 @@ export async function check(story, script, { baseDir = '.' } = {}) {
     }
   }
   // Visual-first & layout-rhythm soft checks across contiguous content slides; structural dividers reset streaks.
-  let prevContent = null, textRun = [];
+  let prevContent = null, textRun = [], diagramRun = 0;
   for (let i = 0; i < story.pages.length; i++) {
     const page = story.pages[i], n = i + 1;
     if (['cover', 'section', 'close'].includes(page.type)) {
       prevContent = null;
       textRun = [];
+      diagramRun = 0;
       continue;
     }
     const curSig = visualSignature(page);
     if (prevContent && curSig === prevContent.sig) {
-      warnings.push(`第 ${prevContent.n}、${n} 頁連續使用相同版型（${curSig}）：建議交錯搭配圖表、panels、scorecard 或 flow 拉開視覺節奏。`);
+      warnings.push(`第 ${prevContent.n}、${n} 頁連續使用相同版型（${curSig}）：核對兩頁的比較對象與閱讀問題；延續同一比較時保留相同尺度與版型。`);
     }
+    const conceptPage = ['flow', 'process'].includes(page.type) || curSig === 'evidence:swimlane'
+      || (page.type === 'panels' && page.visual.items.some(cell => panelCellKind(cell) === 'swimlane'));
+    diagramRun = conceptPage ? diagramRun + 1 : 0;
+    if (diagramRun === 3) warnings.push(`第 ${n - 2}～${n} 頁連用概念圖：核對每頁分別要讀出哪一個關係。同一流程可沿用版型，單一決議可直接寫出。`);
     prevContent = { n, sig: curSig };
     if (isPureTextPage(page)) {
       textRun.push(n);
       if (textRun.length === 3) {
-        warnings.push(`第 ${textRun[0]}～${textRun[2]} 頁連續 3 頁為純文字版型：建議至少將一頁轉為圖表、panels、scorecard 或結構視覺，讓重點一眼可見。`);
+        warnings.push(`第 ${textRun[0]}～${textRun[2]} 頁連續 3 頁為純文字版型：若讀者需要追交接或比較數值，可用圖縮短查找；一句話已能交代的事項可保留文字。`);
       }
     } else {
       textRun = [];

@@ -26,7 +26,7 @@ test('簡報字級採標準商務階層且嚴格遞減：40/36/24/18/16/14/12/11
   assert.ok(pt('label') > pt('source'), '標籤大於頁底來源註解');
 });
 
-test('用色紀律：標題深海藍、內文近黑不染藍、focus 欄位改用柔和暖底與頂部色條', async () => {
+test('用色紀律：標題墨黑、內文近黑不染藍、focus 欄位改用柔和暖底與頂部色條', async () => {
   const story = {
     title: '用色測試',
     pages: [
@@ -42,14 +42,14 @@ test('用色紀律：標題深海藍、內文近黑不染藍、focus 欄位改�
   const s2 = await zip.file('ppt/slides/slide2.xml').async('string');
   const s3 = await zip.file('ppt/slides/slide3.xml').async('string');
   const shapeOf = (xml, text) => [...xml.matchAll(/<p:sp>[\s\S]*?<\/p:sp>/g)].map((m) => m[0]).find((sp) => sp.includes(`<a:t>${text}</a:t>`));
-  // Process focus body uses dark ink (0D1330), never focus blue (1E3A7A).
-  assert.match(shapeOf(s1, '專注核心正文'), /val="0D1330"/);
+  // Process focus body uses dark ink (171717), never focus blue (1E3A7A).
+  assert.match(shapeOf(s1, '專注核心正文'), /val="171717"/);
   assert.doesNotMatch(shapeOf(s1, '專注核心正文'), /val="1E3A7A"/);
   // Columns focus uses warm surface fill (F6F5F1) + dark heading, not blue heading wall.
   assert.match(s2, /val="F6F5F1"/);
-  assert.match(shapeOf(s2, '焦點中欄'), /val="0D1330"/);
+  assert.match(shapeOf(s2, '焦點中欄'), /val="171717"/);
   // List focus uses dark heading with left focus bar.
-  assert.match(shapeOf(s3, '焦點項目'), /val="0D1330"/);
+  assert.match(shapeOf(s3, '焦點項目'), /val="171717"/);
   assert.match(s3, /val="1E3A7A"/);
 });
 
@@ -137,7 +137,8 @@ test('高階主管混合模式：present 支援雙層重點、panels（含 figur
   };
   const manuscript = '總保費 600 億，去年 500 億（成長 20%），新契約 120 萬件。新單 97%、舊單 3%。收件 12 件，審核後剩 8 件。2027 年三線延伸。';
   const checked = await check(story, manuscript, { baseDir: fixtures });
-  assert.deepEqual(checked.warnings, []);
+  assert.equal(checked.warnings.length, 1);
+  assert.match(checked.warnings[0], /第 3 頁：自畫圖使用色票外的填色或線色 #555555/);
   const zip = await JSZip.loadAsync(checked.buffer);
   for (let n = 1; n <= 4; n++) {
     const xml = await zip.file(`ppt/slides/slide${n}.xml`).async('string');

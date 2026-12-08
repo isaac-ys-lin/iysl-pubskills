@@ -69,7 +69,7 @@ test('panels：圖表加表格、清單加文字兩頁可建檔，每格有標�
     const titles = chartPage.visual.items.map((it) => one.find((s) => s.text === it.title));
     for (const t of titles) {
       assert.deepEqual([...new Set(t.sizes)], [1200], `格標題 12 pt：${t.text}`);
-      assert.ok(t.colors.includes('0D1330'), `格標題用正文色：${t.text}`);
+      assert.ok(t.colors.includes('171717'), `格標題用正文色：${t.text}`);
     }
     const dividers = one.filter((s) => s.line && s.colors.includes('E3E3E6'));
     assert.equal(dividers.length, 2, '兩格頂線，來源列不畫橫線');

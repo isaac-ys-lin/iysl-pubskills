@@ -50,6 +50,20 @@ export function cleanFigure(source, path = 'figure') {
   return { svg, width, height };
 }
 
+// An imported figure may legitimately carry its source colors. Report literal SVG paint outside
+// the active ink palette for visual review; leave the author's diagram intact.
+export function figurePaletteWarnings(svg, design) {
+  if (!design.color.mark) return [];
+  const allowed = new Set(Object.values(design.color).flat().map(v => String(v).toLowerCase()));
+  const unknown = new Set();
+  for (const match of svg.matchAll(/(?:\b(?:fill|stroke)\s*=\s*["']|\b(?:fill|stroke)\s*:\s*)(#[a-f\d]{6}|#[a-f\d]{3})(?![a-f\d])/gi)) {
+    let color = match[1].toLowerCase();
+    if (color.length === 4) color = '#' + [...color.slice(1)].map(c => c + c).join('');
+    if (!allowed.has(color)) unknown.add(color);
+  }
+  return unknown.size ? [`自畫圖使用色票外的填色或線色 ${[...unknown].join('、')}；核對來源或改用設計層角色色。`] : [];
+}
+
 // Every piece of text in the figure, one <text> per line; <tspan> pieces stay joined so a split number still reads as one.
 // <title> and <desc> are included: stricter than the screen, never looser.
 export const figureText = (svg) => decode(svg.replace(/<\/?text\b[^>]*>/gi, '\n').replace(/<[^>]*>/g, ''));

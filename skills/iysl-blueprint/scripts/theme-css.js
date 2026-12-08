@@ -23,6 +23,7 @@ function cssParts(tokens) {
   --cp-display-font: ${(tokens.font.display ?? [...tokens.font.latin, ...tokens.font.cjk]).map((name) => `"${name}"`).join(', ')}, ${tokens.font.display ? 'serif' : 'sans-serif'};
   --cp-line: ${c.grid};
   --cp-accent: ${c.focus};
+  --cp-structure: ${c.mark ?? c.focus};
   --cp-table-rule: ${c.tableRule ?? c.focus};
   --cp-tint: ${c.tint};
   --cp-surface-warm: ${c.surfaceWarm ?? c.tint};
@@ -47,8 +48,8 @@ h3 { font-size: var(--cp-sub); }
 p, li { max-width: 72ch; }
 a { color: var(--cp-accent); text-underline-offset: .16em; }
 .report-cover h1 { color: var(--cp-cover); font-family: var(--cp-display-font); }
-.report-cover { padding: 72px 0 64px; border-bottom: 3px solid var(--cp-accent); }
-.eyebrow { color: var(--cp-accent); font-size: var(--cp-small); font-weight: 700; letter-spacing: .08em; }
+.report-cover { padding: 72px 0 64px; border-bottom: 3px solid var(--cp-structure); }
+.eyebrow { color: var(--cp-structure); font-size: var(--cp-small); font-weight: 700; letter-spacing: .08em; }
 .report-cover > p:not(:first-child) { font-size: var(--cp-sub); }
 .cover-meta { display: flex; flex-wrap: wrap; gap: 10px 28px; margin-top: 40px; color: var(--cp-muted); font-size: var(--cp-small); }
 .cover-meta dt { font-weight: 700; }
@@ -60,7 +61,7 @@ a { color: var(--cp-accent); text-underline-offset: .16em; }
 .summary h2 { margin-bottom: 12px; }
 .summary-metrics { display: grid; gap: 12px; align-content: center; }
 .summary-metrics dt { color: var(--cp-muted); font-size: var(--cp-small); }
-.summary-metrics dd { color: var(--cp-accent); font-size: var(--cp-title-size); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.summary-metrics dd { color: var(--cp-structure); font-size: var(--cp-title-size); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .section-heading { margin-bottom: 22px; border-top: 1px solid var(--cp-line); padding-top: 24px; }
 .section-heading > p:last-child { color: var(--cp-muted); }
 .callout { margin: 28px 0; padding: 20px 24px; background: var(--cp-tint); }
@@ -83,7 +84,7 @@ figcaption, .sources, .exhibit-note { margin-top: 10px; color: var(--cp-muted); 
 .chart-grid { stroke: var(--cp-line); }
 .chart-text { fill: var(--cp-ink); }
 .chart-subtle { fill: var(--cp-muted); }
-.table-scroll { max-width: 100%; overflow-x: auto; box-shadow: inset -12px 0 10px -12px var(--cp-accent); }
+.table-scroll { max-width: 100%; overflow-x: auto; box-shadow: inset -12px 0 10px -12px var(--cp-structure); }
 table { width: 100%; border-collapse: collapse; text-align: left; font-variant-numeric: tabular-nums; }
 caption { text-align: left; }
 th, td { padding: 11px 14px; border-bottom: 1px solid var(--cp-line); vertical-align: top; }
@@ -97,7 +98,7 @@ tr.total > * { border-top: 1px solid var(--cp-ink); }
 .diagnosis, .flow { padding-left: 1.4em; }
 .diagnosis li, .flow li { padding: 9px 0; border-bottom: 1px solid var(--cp-line); }
 .diagnosis strong, .flow strong { display: block; }
-.flow li::marker { color: var(--cp-accent); font-weight: 700; }
+.flow li::marker { color: var(--cp-structure); font-weight: 700; }
 /* With a current step (process focus), only it keeps the accent, as in the deck's process layout. */
 .flow:has([aria-current]) li::marker { color: var(--cp-muted); }
 .flow li[aria-current]::marker, .flow [aria-current] strong { color: var(--cp-accent); }
@@ -166,7 +167,7 @@ tr.total > * { border-top: 1px solid var(--cp-ink); }
   .section-heading .eyebrow { margin-bottom: 1mm; }
   .section-heading h2 { color: var(--cp-title); margin-bottom: 3mm; }
   .callout { margin-top: 6mm; margin-bottom: 6mm; padding: 0; background: none; border: 0; }
-  .callout p { font-size: var(--cp-print-heading); line-height: 1.3; color: var(--cp-accent); font-weight: 400; max-width: none; }
+  .callout p { font-size: var(--cp-print-heading); line-height: 1.3; color: var(--cp-structure); font-weight: 400; max-width: none; }
   figure, .callout, .summary, .table-scroll, .comparison, .diagnosis, .flow, .decisions { break-inside: avoid; }
   /* Tables over eight rows may break; the header repeats on the next page. scripts/pdf.js (splitExhibits) uses the same eight. */
   .table-scroll:has(tbody tr:nth-child(9)), .table-scroll:has(tbody tr:nth-child(9)) table { break-inside: auto; }
@@ -200,7 +201,7 @@ export function themeCss(tokens = loadTokens()) {
 // Web layout: the report's screen rules without print, plus a hero in the cover's style. Text keeps the 72ch measure; figures and tables use the full column.
 export function webThemeCss(tokens = loadTokens()) {
   return `${cssParts(tokens).screenCss}
-[data-layout="web"] .web-hero { padding: 72px 0 40px; border-bottom: 3px solid var(--cp-accent); }
+[data-layout="web"] .web-hero { padding: 72px 0 40px; border-bottom: 3px solid var(--cp-structure); }
 [data-layout="web"] .web-hero h1 { color: var(--cp-cover); font-family: var(--cp-display-font); }
 [data-layout="web"] .web-meta { margin: 24px 0 0; color: var(--cp-muted); font-size: var(--cp-small); }
 @media (max-width: 640px) {

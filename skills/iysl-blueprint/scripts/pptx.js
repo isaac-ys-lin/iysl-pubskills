@@ -4,9 +4,10 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, format as formatPath, parse as parsePath } from 'node:path';
 import PptxGenJS from 'pptxgenjs';
 import JSZip from 'jszip';
-import { T, C, SLIDE_FONT, delta, formatValue, textWidth, documentCategories, borrowedNotice, prepare, decimalsOf, shownDigits, textOn, tickText, boxesOverlap, segmentHitsBox } from './core.js';
+import { T, C, MARK, SLIDE_FONT, delta, formatValue, textWidth, documentCategories, borrowedNotice, prepare, decimalsOf, shownDigits, textOn, tickText, boxesOverlap, segmentHitsBox } from './core.js';
 import { render } from './svg.js';
-import { isFigure, figureInput, resolveFigure } from './figure.js';
+import { swimlaneLayout } from './swimlane.js';
+import { isFigure, figureInput, resolveFigure, figurePaletteWarnings } from './figure.js';
 import { svgToPng } from './png.js';
 import { isMain, rerunForMode } from './main.js';
 import { MODE } from './tokens.js';
@@ -274,7 +275,7 @@ function nativeChart(slide, m, area, ctx) {
   if (m.kind === 'table') return nativeTable(slide, m, area, ctx);
   const opts = {
     ...position(area), showLegend: false, showTitle: false, showValue: false, showBorder: false,
-    lang: 'zh-TW', chartColors: [hex(C.focus)],
+    lang: 'zh-TW', chartColors: [hex(MARK)],
     chartArea: { fill: { color: hex(C.onDark[0]) } },
     plotArea: { fill: { color: hex(C.onDark[0]) } },
     dataLabelFontFace: SLIDE_FONT, dataLabelFontSize: pt(CHART), dataLabelColor: hex(C.text),
@@ -374,6 +375,31 @@ function nativeChart(slide, m, area, ctx) {
   ctx.charts.push(m);
 }
 
+function nativeSwimlane(slide, model, area) {
+  const { lanes, nodes, nodeWidth, nodeHeight, ownerWidth, gap, leading } = swimlaneLayout(model, area.w, area.h, CHART, textWidth);
+  function label(rows, x, cy, w, options) {
+    const h = rows.length * leading;
+    text(slide, rows.join('\n'), { x: area.x + x, y: area.y + cy - h / 2, w, h, px: CHART, lineHeight: 1.35, valign: 'middle', ...options });
+  }
+  for (const lane of lanes) {
+    label(lane.rows, 0, lane.cy, ownerWidth, { bold: true });
+    rule(slide, area.x, area.y + lane.bottom - 1, area.x + area.w, area.y + lane.bottom - 1, C.grid);
+  }
+  nodes.forEach((node, i) => {
+    const x = area.x + node.x, cy = area.y + node.cy, y = cy - nodeHeight / 2;
+    if (i) {
+      const prev = nodes[i - 1], fromY = area.y + prev.cy, bend = x - gap / 2;
+      rule(slide, area.x + prev.x + nodeWidth, fromY, bend, fromY);
+      if (fromY !== cy) rule(slide, bend, Math.min(fromY, cy), bend, Math.max(fromY, cy));
+      slide.addShape('line', { x: inch(bend), y: inch(cy), w: inch(gap / 2), h: 0,
+        line: { color: hex(C.gray), width: 1, endArrowType: 'triangle' } });
+    }
+    box(slide, x, y, nodeWidth, nodeHeight, C.tint);
+    if (node.focus) box(slide, x, y, nodeWidth, T.stroke.focusRule, C.focus);
+    label(node.rows, node.x, node.cy, nodeWidth, { align: 'center', color: C.text, bold: node.focus });
+  });
+}
+
 function chart(slide, spec, area, ctx) {
   let model = ctx.model;
   const scatterRefs = model.kind === 'scatter' && model.refs.length > 0;
@@ -381,7 +407,8 @@ function chart(slide, spec, area, ctx) {
   const tiny = native && tinyValues(model);
   if (tiny) ctx.warn(`第 ${ctx.n} 頁圖表：非零極小值在顯示精度下會變成 0，改用 SVG`);
   if (scatterRefs && spec.native !== false) ctx.warn(`第 ${ctx.n} 頁圖表：散佈圖以 SVG 保留參考線，請修改原始圖表 JSON 後重產。`);
-  if (native && !tiny) nativeChart(slide, model, area, ctx);
+  if (model.kind === 'swimlane' && spec.native !== false) nativeSwimlane(slide, model, area);
+  else if (native && !tiny) nativeChart(slide, model, area, ctx);
   else {
     const rendered = render(spec, { width: area.w, height: area.h, font: SLIDE_FONT, categoryOrder: ctx.categoryOrder });
     model = rendered.model;
@@ -391,7 +418,8 @@ function chart(slide, spec, area, ctx) {
 }
 
 // A figure the author drew (scripts/figure.js) keeps its proportions: scaled to fit the chart area, anchored top left like the title.
-function figure(slide, { svg, width, height }, area) {
+function figure(slide, { svg, width, height }, area, ctx) {
+  for (const w of figurePaletteWarnings(svg, T)) ctx.warn(`第 ${ctx.n} 頁：${w}`);
   const scale = Math.min(area.w / width, area.h / height);
   slide.addImage({ data: `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`, ...position({ x: area.x, y: area.y, w: width * scale, h: height * scale }) });
 }
@@ -404,7 +432,7 @@ const CAP = { numbers: [2, 4], numbersNote: 1, summary: [2, 3], summaryBody: 3, 
   columnsBody: Infinity, compareRows: Infinity, tableRows: Infinity, closeRows: Infinity, ...T.capacity };
 const capRange = (key, fallback) => CAP[key] ?? fallback;
 const outside = (count, [lo, hi]) => count < lo || count > hi;
-const CHART_KINDS = new Set(['rank', 'line', 'slope', 'share', 'scatter', 'table', 'multiples', 'bridge', 'histogram', 'strip', 'matrix', 'dumbbell', 'funnel', 'heat', 'grouped', 'sharetrend', 'combo', 'bullet', 'waffle', 'mekko', 'pareto', 'tornado', 'box', 'ordered', 'contrib']);
+const CHART_KINDS = new Set(['rank', 'line', 'slope', 'share', 'scatter', 'table', 'multiples', 'bridge', 'histogram', 'strip', 'matrix', 'dumbbell', 'funnel', 'heat', 'grouped', 'sharetrend', 'combo', 'bullet', 'waffle', 'mekko', 'pareto', 'tornado', 'box', 'ordered', 'contrib', 'swimlane']);
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
 const emptyCell = (v) => isObject(v) && Object.values(v).every((x) => x === null || x === undefined || x === '' || (Array.isArray(x) && !x.length));
@@ -423,7 +451,7 @@ function drawPoint(slide, ctx, item, { x, y, w, path, leadPx, bodyPx, bulletPx, 
   const leadH = checkWrap(ctx, `${path}.lead`, item.lead, leadPx, tw, 2) * leadPx * 1.25;
   const bodyH = item.body ? checkWrap(ctx, `${path}.body`, item.body, bodyPx, tw, 3) * bodyPx * LH : 0;
   const totalH = leadH + (bodyH ? 6 + bodyH : 0);
-  box(slide, x, y + 4, barW, Math.max(leadPx, totalH - 6), C.focus);
+  box(slide, x, y + 4, barW, Math.max(leadPx, totalH - 6), C.mark ? C.grid : C.focus);
   text(slide, item.lead, { x: tx, y, w: tw, h: leadH, px: leadPx, color: C.text, bold: true, lineHeight: 1.25 });
   if (item.body) text(slide, item.body, { x: tx, y: y + leadH + 6, w: tw, h: bodyH, px: bodyPx, color: C.textSecondary, lineHeight: LH });
   return totalH;
@@ -740,9 +768,9 @@ LAYOUT.section = (slide, ctx) => {
   sections.forEach((name, i) => {
     const x = M.x + i * (segW + gap);
     const current = name === (page.kicker ?? page.claim);
-    if (current) box(slide, x, rulerY, segW, T.stroke.focusRule, darkSection ? ink : C.focus);
+    if (current) box(slide, x, rulerY, segW, T.stroke.focusRule, darkSection ? ink : MARK);
     else rule(slide, x, rulerY + 3, x + segW, rulerY + 3, darkSection ? muted : C.gray);
-    text(slide, name, { x, y: rulerY + 4 + 16, w: segW, h: LABEL * LH, color: current ? (darkSection ? ink : C.focus) : muted, bold: current });
+    text(slide, name, { x, y: rulerY + 4 + 16, w: segW, h: LABEL * LH, color: current ? (darkSection ? ink : MARK) : muted, bold: current });
   });
   // The design layer's section size, capped by display so read decks shrink it too.
   const D = Math.min(T.type.section?.px ?? Infinity, T.type.display.px);
@@ -799,7 +827,7 @@ LAYOUT.evidence = (slide, ctx) => {
   if (MODE === 'read' && !page.takeaway && !page.points?.length && !page.note) ctx.warn(`第 ${ctx.n} 頁右欄空白：閱讀版的 evidence 要有 takeaway 或 points。`);
   const area = { x: M.x, y: top, w: side ? T.chartArea.evidence.width : T.chartArea.evidenceNoNote.width, h: Math.max(0, end - top) };
   if (area.h > 0) {
-    if (isFigure(page.visual)) figure(slide, page.visual.figure, area);
+    if (isFigure(page.visual)) figure(slide, page.visual.figure, area, ctx);
     else if (page.visual) chart(slide, page.visual, area, ctx);
   }
   if (!side) return;
@@ -960,11 +988,14 @@ LAYOUT.compare = (slide, ctx) => {
     const pad = o.recommended ? 16 : 0;
     checkWrap(ctx, `visual.options[${o.index}].name`, o.name + (o.recommended ? '　建議' : ''), T.type.sub.px, ow - 2 * pad, 1);
     if (o.subtitle) checkWrap(ctx, `visual.options[${o.index}].subtitle`, o.subtitle, LABEL, ow - 2 * pad, 1);
-    if (o.recommended) box(slide, x, top, ow, headH, C.focus);
+    if (o.recommended) {
+      box(slide, x, top, ow, headH, C.focusPaper ?? C.focus);
+      if (C.focusPaper) box(slide, x, top, ow, T.stroke.focusRule, C.focus);
+    }
     else rule(slide, x, top + 3, x + ow, top + 3, C.gray);
-    slide.addText([run(o.name ?? '', { px: T.type.sub.px, color: o.recommended ? C.onDark[0] : C.text, bold: true }), run(o.recommended ? '　建議' : '', { px: LABEL, color: C.onDark[0], bold: true })].filter((r) => r.text),
+    slide.addText([run(o.name ?? '', { px: T.type.sub.px, color: o.recommended && !C.focusPaper ? C.onDark[0] : C.text, bold: true }), run(o.recommended ? '　建議' : '', { px: LABEL, color: C.focusPaper ? C.focus : C.onDark[0], bold: true })].filter((r) => r.text),
       { x: inch(x + pad), y: inch(top + 20), w: inch(ow - 2 * pad), h: inch(T.type.sub.px * 1.4), margin: 0, valign: 'top' });
-    if (o.subtitle) text(slide, o.subtitle, { x: x + pad, y: top + 20 + T.type.sub.px * 1.4, w: ow - 2 * pad, h: LABEL * LH, color: o.recommended ? C.onDark[0] : C.textSecondary });
+    if (o.subtitle) text(slide, o.subtitle, { x: x + pad, y: top + 20 + T.type.sub.px * 1.4, w: ow - 2 * pad, h: LABEL * LH, color: o.recommended && !C.focusPaper ? C.onDark[0] : C.textSecondary });
   });
   const rowH = Math.min(110 * 1.8, (end - top - headH) / Math.max(1, rows.length));
   // Rows stretch to the page; fill counts each row at the height of its tallest cell.
@@ -1173,11 +1204,12 @@ LAYOUT.flow = (slide, ctx) => {
   const blockH = Math.max(boxH, neededH) + (page.visual.note ? 32 + lines(page.visual.note, LABEL, INNER) * LABEL * LH : 0);
   const boxY = topBase + Math.max(0, (end - topBase - blockH) / 2);
   if (blockH > end - topBase) ctx.warn(`第 ${ctx.n} 頁因果圖高度不足`);
-  const focusIndex = page.visual.focus ?? nodes.at(-1).index;
+  const focusIndex = page.visual.focus ?? (C.focusPaper ? undefined : nodes.at(-1).index);
   nodes.forEach((node, i) => {
     ctx.step = i;
-    const x = M.x + i * (nw + connW), focus = node.index === focusIndex, ink = focus ? textOn(C.focus) : C.text;
-    box(slide, x, boxY, nw, boxH, focus ? C.focus : C.tint);
+    const x = M.x + i * (nw + connW), focus = node.index === focusIndex, ink = focus && !C.focusPaper ? textOn(C.focus) : C.text;
+    box(slide, x, boxY, nw, boxH, focus ? (C.focusPaper ?? C.focus) : C.tint);
+    if (focus && C.focusPaper) box(slide, x, boxY, nw, T.stroke.focusRule, C.focus);
     if (node.label) text(slide, node.label, { x: x + 20, y: boxY + 20, w: nw - 40, h: LABEL * LH, color: focus ? ink : C.textSecondary });
     const headingY = boxY + (node.label ? 76 : 32), headingH = lines(node.heading, T.type.sub.px, nw - 40) * T.type.sub.px * 1.2;
     text(slide, node.heading, { x: x + 20, y: headingY, w: nw - 40, h: headingH, px: T.type.sub.px, color: ink, bold: true });
@@ -1285,7 +1317,7 @@ LAYOUT.panels = (slide, ctx) => {
       if (v.kind === 'table' && v.rows.length > CAP.tableRows) ctx.warn(`第 ${ctx.n} 頁第 ${j + 1} 格表格是 ${v.rows.length} 列，規格是至多 ${CAP.tableRows} 列：刪列，或把這張表移到 evidence 頁。`);
       if (area.h > 0) chart(slide, v, area, { ...ctx, model: cell.model });
     } else if (isFigure(v)) {
-      if (area.h > 0) figure(slide, v.figure, area);
+      if (area.h > 0) figure(slide, v.figure, area, ctx);
     } else if (isObject(v) && Array.isArray(v.points)) {
       let py = y;
       const leadPx = MODE === 'read' ? LABEL : B;
@@ -1368,7 +1400,7 @@ LAYOUT.scorecard = (slide, ctx) => {
     const unit = m.value !== null && m.unit ? ` ${m.unit}` : '';
     if (textWidth(value, N) * 1.1 + textWidth(unit, B) > tw) ctx.warn(`第 ${ctx.n} 頁座標帶「${m.label}」數字超出欄寬`);
     const valY = top + 18 + LABEL * LH + 6;
-    slide.addText([run(value, { px: N, color: i === 0 ? C.focus : C.text }), run(unit, { px: B, color: C.textSecondary })].filter((r) => r.text),
+    slide.addText([run(value, { px: N, color: i === 0 && !C.mark ? C.focus : C.text }), run(unit, { px: B, color: C.textSecondary })].filter((r) => r.text),
       { x: inch(mx + pad), y: inch(valY), w: inch(tw), h: inch(N * 1.15), margin: 0, valign: 'bottom' });
     const extraY = valY + N * 1.15 + 6;
     let showedDelta = false;
@@ -1461,8 +1493,8 @@ LAYOUT.steps = (slide, ctx) => {
 
 LAYOUT.close = (slide, ctx) => {
   const { page, story } = ctx;
-  slide.background = { color: hex(C.dark) };
-  const [ink, muted] = C.onDark;
+  slide.background = { color: hex(C.closePaper ?? C.dark) };
+  const [ink, muted] = C.closePaper ? [C.title, C.textSecondary] : C.onDark;
   header(slide, page.kicker, story.title, muted);
   const top = contentTop(slide, ctx, ink, muted);
   const ruleY = sourceRow(slide, ctx, { ink: muted });

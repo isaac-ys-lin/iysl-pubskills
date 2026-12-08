@@ -1,6 +1,6 @@
 # 把 Blueprint 改成你的
 
-**外觀**（顏色、字型、字級、間距、線寬）從[設計層](../design/README.md)改起。**內容流程、版型、圖種**還要調整 [SKILL.md](../SKILL.md)、[references/](../references/layouts.md) 與 `scripts/`，並更新相關測試。PowerPoint 一般文字由設計層的 `font.slide` 決定（預設微軟正黑體），全球藍的封面與章節標題另用 `font.display`（Cambria／PMingLiU，HTML 後備 Songti TC）；字寬估算以正黑體校準，換字型後要看預覽確認換行。
+**外觀**（顏色、字型、字級、間距、線寬）從[設計層](../design/README.md)改起。**內容流程、版型、圖種**還要調整 [SKILL.md](../SKILL.md)、[references/](../references/layouts.md) 與 `scripts/`，並更新相關測試。PowerPoint 一般文字由設計層的 `font.slide` 決定（預設微軟正黑體），預設墨色的封面與章節標題另用 `font.display`（Cambria／PMingLiU，HTML 後備 Songti TC）；字寬估算以正黑體校準，換字型後要看預覽確認換行。
 
 `scripts/` 與 `evals/` 的 `check.mjs`、`check-report.mjs`、`numbers.mjs` 是引擎，可以和其他品牌的同型 skill 逐字共用：品牌名稱只寫在 `package.json` 的 `brand`（它決定 `<BRAND>_TOKENS`、`<BRAND>_MODE`、`<BRAND>_CHROME` 環境變數與報告樣式區塊的 id），外觀差異只寫在設計層，例如表頭線的 `color.tableRule`。fork 成自己的品牌時引擎不必改，`npm test` 會擋下寫進引擎的品牌名稱；測試、文件與 HTML 範本仍寫著舊名稱（例如 `BLUEPRINT_TOKENS`、`<style id="blueprint-theme">`），要一起換，可用 `grep -rlE 'BLUEPRINT_|blueprint-theme' .` 列出這些檔案。維護兩個品牌時，改完一邊用 `node scripts/sync-engine.js check <另一個 skill 資料夾>` 列出不同的檔案，`copy` 把這邊的引擎複製過去，再到那邊跑 `npm test`。
 
@@ -39,7 +39,7 @@ node evals/check-report.mjs out/mine-report.html evals/fixtures/explain-script.m
 
 ### 依媒介調整字級
 
-現場簡報由設計層 `type` 控制（設計 px，2 px = 1 pt）；閱讀版由 `design/read.json` 覆寫；HTML 螢幕由可選的 `screen.type` 控制（CSS px）；PDF 列印由 `print.type` 控制（pt）。色彩與字型家族繼續共用。內建全球藍與 clay／blue 的螢幕設定如下：
+現場簡報由設計層 `type` 控制（設計 px，2 px = 1 pt）；閱讀版由 `design/read.json` 覆寫；HTML 螢幕由可選的 `screen.type` 控制（CSS px）；PDF 列印由 `print.type` 控制（pt）。色彩與字型家族繼續共用。內建墨色與 clay／blue 的螢幕設定如下：
 
 ```json
 "screen": { "type": { "body": 16, "small": 14, "sub": 18, "title": 28, "display": 52 } }
@@ -53,7 +53,7 @@ node evals/check-report.mjs out/mine-report.html evals/fixtures/explain-script.m
 
 ### 故意做壞，再修好
 
-[測試案例](../tests/fixtures/tokens.focus-gray.json)以 clay 範例為基底，只把其 `color.focus` 改成與 `color.gray` 相同；它不是目前預設全球藍。複製它，執行 `node scripts/check-design.js out/focus-gray.json`：
+[測試案例](../tests/fixtures/tokens.focus-gray.json)以 clay 範例為基底，只把其 `color.focus` 改成與 `color.gray` 相同；它不是目前預設墨色。複製它，執行 `node scripts/check-design.js out/focus-gray.json`：
 
 ```sh
 cp tests/fixtures/tokens.focus-gray.json out/focus-gray.json

@@ -8,7 +8,7 @@ import { render, reportHeight } from './svg.js';
 import { themeCss, webThemeCss } from './theme-css.js';
 import { isMain } from './main.js';
 import { SLUG } from './brand.js';
-import { figureInput, resolveFigure } from './figure.js';
+import { figureInput, resolveFigure, figurePaletteWarnings } from './figure.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const MISSING = '<span class="missing">未提供</span>';
@@ -105,6 +105,7 @@ function chartData(spec, m) {
   const axis = { x: spec.xLabel ?? (spec.kind === 'histogram' ? '區間' : 'X'), y: spec.yLabel ?? 'Y' };
   const FIVE = ['最小值', '第一四分位', '中位數', '第三四分位', '最大值'];
   const data = {
+    swimlane: () => ({ head: ['負責角色', '依序執行的動作'], rows: m.steps.map(s => [esc(s.owner), esc(s.label)]) }),
     line: () => byX(['', ...spec.series.map((s) => s.name)], spec.series.map((s) => s.values)),
     combo: () => byX(['', unit('金額', spec.amountUnit ?? m.unit), unit('比率', spec.rateUnit ?? '%')], [spec.amounts, spec.rates]),
     dumbbell: () => byLabel(spec.rows, ['', ...spec.periods], (r) => r.values),
@@ -135,6 +136,7 @@ function chartData(spec, m) {
   // A table chart already shows every number as text.
   if (!data[spec.kind]) return '';
   const { head, rows } = data[spec.kind]();
+  const numericClass = spec.kind === 'swimlane' ? '' : ' class="num"';
   const at = (point) => ['x', 'y'].filter((k) => typeof point?.[k] === 'number').map((k) => `${esc(axis[k])} ${num(point[k])}`).join('，');
   const extras = [
     ...(spec.refs ?? []).map((r) => `參考線${r.label ? `「${esc(r.label)}」` : ''}：${at(r)}`),
@@ -143,9 +145,9 @@ function chartData(spec, m) {
   ].filter(Boolean);
   return `\n<details class="chart-data"><summary>查看資料</summary>
 <div class="table-scroll" tabindex="0" role="region" aria-label="圖表資料，可橫向捲動"><table>
-<thead><tr>${head.map((h, i) => `<th scope="col"${i ? ' class="num"' : ''}>${esc(h)}</th>`).join('')}</tr></thead>
+<thead><tr>${head.map((h, i) => `<th scope="col"${i ? numericClass : ''}>${esc(h)}</th>`).join('')}</tr></thead>
 <tbody>
-${rows.map((r) => `<tr>${r.map((c, i) => (i ? `<td class="num">${c}</td>` : `<th scope="row">${c}</th>`)).join('')}</tr>`).join('\n')}
+${rows.map((r) => `<tr>${r.map((c, i) => (i ? `<td${numericClass}>${c}</td>` : `<th scope="row">${c}</th>`)).join('')}</tr>`).join('\n')}
 </tbody>
 </table></div>${extras.length ? `\n<p>${extras.join('；')}</p>` : ''}
 </details>`;
@@ -154,7 +156,8 @@ ${rows.map((r) => `<tr>${r.map((c, i) => (i ? `<td class="num">${c}</td>` : `<th
 function figure(block, n, where, warnings, categoryOrder) {
   const spec = block.chart;
   let out;
-  try { out = render(spec, { chartPx: T.screen?.type?.chart ?? 24, width: Math.round(6.8 * T.slide.pxPerIn), height: reportHeight(prepare(spec, { categoryOrder })), categoryOrder }); }
+  const width = Math.round((spec.kind === 'swimlane' && block.wide ? 8.1 : 6.8) * T.slide.pxPerIn);
+  try { out = render(spec, { chartPx: T.screen?.type?.chart ?? 24, width, height: reportHeight(prepare(spec, { categoryOrder }), width), categoryOrder }); }
   catch (error) { throw new Error(`${where}.chart：${error.message}`); }
   const m = out.model;
   if (!m.source) throw new Error(`${where}.chart 缺少 source；請在圖表 JSON 填資料來源。`);
@@ -234,7 +237,9 @@ function block(b, n, where, warnings, categoryOrder) {
     case 'callout': return `<aside class="callout"><p>${esc(b.text)}</p></aside>`;
     case 'missing': return `<p class="missing">未提供：${esc(b.text)}</p>`;
     case 'chart': return figure(b, n, where, warnings, categoryOrder);
-    case 'figure': return drawn(b, n);
+    case 'figure':
+      warnings.push(...figurePaletteWarnings(b.figure.svg, T).map(w => `${where}：${w}`));
+      return drawn(b, n);
     case 'table': return table(b, n, where, warnings);
     case 'compare': return compare(b);
     case 'close': return close(b);

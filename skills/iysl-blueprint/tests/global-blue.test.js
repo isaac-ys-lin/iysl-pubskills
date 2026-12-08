@@ -7,10 +7,10 @@ import { render } from '../scripts/svg.js';
 import { loadTokens } from '../scripts/tokens.js';
 import { themeCss } from '../scripts/theme-css.js';
 
-test('工作藍延伸設計層採白底封面、白底深藍章節與展示字型', async () => {
+test('工作藍延伸設計層採白底封面、白底墨黑章節與展示字型', async () => {
   const t = loadTokens();
   assert.equal(t.type.conclusionNumber.color, '#1E3A7A');
-  assert.equal(t.type.title.color, '#142E6E');
+  assert.equal(t.type.title.color, '#181818');
   const { buffer } = await build({ title: '工作藍驗收', pages: [
     { type: 'cover', claim: '工作藍 Blueprint' },
     { type: 'section', kicker: '設計', claim: '設計 Design' },
@@ -20,10 +20,10 @@ test('工作藍延伸設計層採白底封面、白底深藍章節與展示字�
   const zip = await JSZip.loadAsync(buffer);
   const slides = await Promise.all([1, 2, 3, 4].map(n => zip.file(`ppt/slides/slide${n}.xml`).async('string')));
   assert.match(slides[0], /<p:bg>[\s\S]*?val="FFFFFF"/);
-  assert.match(slides[0], /val="142E6E"/);
+  assert.match(slides[0], /val="181818"/);
   assert.match(slides[1], /<p:bg>[\s\S]*?val="FFFFFF"/);
-  assert.match(slides[1], /val="142E6E"/);
-  assert.match(slides[1], /val="1E3A7A"/);
+  assert.match(slides[1], /val="181818"/);
+  assert.doesNotMatch(slides[1], /val="1E3A7A"/);
   for (const s of slides.slice(0, 2)) {
     assert.match(s, /<a:latin typeface="Cambria"/);
     assert.match(s, /<a:ea typeface="PMingLiU"/);
@@ -33,14 +33,14 @@ test('工作藍延伸設計層採白底封面、白底深藍章節與展示字�
   const shapes = (slide) => [...slide.matchAll(/<p:sp>[^]*?<\/p:sp>/g)].map(([shape]) => shape);
   const lines = (slide) => shapes(slide).filter((shape) => /<a:prstGeom prst="line"/.test(shape));
   const evidence = shapes(slides[3]);
-  assert.match(evidence.find((shape) => shape.includes('<a:t>證據頁</a:t>')), /val="142E6E"/);
+  assert.match(evidence.find((shape) => shape.includes('<a:t>證據頁</a:t>')), /val="181818"/);
   assert.match(evidence.find((shape) => shape.includes('<a:t>4 \/ 4</a:t>')), /val="4A4A4A"/);
   // No source-row rule: the evidence page draws no E3E3E6 divider line.
   assert.ok(lines(slides[3]).every((shape) => /val="7F7F7F"/.test(shape)));
   assert.match(shapes(slides[1]).find((shape) => /<a:t>2 \/ 4<\/a:t>/.test(shape)), /val="4A4A4A"/);
 
   const css = themeCss();
-  assert.match(css, /--cp-cover: #142E6E/);
+  assert.match(css, /--cp-cover: #181818/);
   assert.match(css, /--cp-surface-warm: #F6F5F1/);
   assert.match(css, /--cp-display-font: "Cambria", "PMingLiU", "Songti TC"/);
 });
@@ -48,7 +48,7 @@ test('工作藍延伸設計層採白底封面、白底深藍章節與展示字�
 test('工作藍延伸色經過圖表、HTML 數表與 PowerPoint 原生輸出', async () => {
   const { color } = loadTokens();
   assert.deepEqual(color.categorical, ['#1E3A7A', '#04696C', '#4A8F5B', '#D09FE2']);
-  assert.deepEqual(color.ordered, ['#D1DDF7', '#9DB1D9', '#6E85B8', '#425B99', '#1E3A7A']);
+  assert.deepEqual(color.ordered, ['#C8C8C8', '#A4A4A4', '#828282', '#606060', '#393939']);
   const { tableRule, ...legacy } = color;
   assert.match(themeCss({ ...loadTokens(), color: legacy }), /--cp-table-rule: #1E3A7A;/);
 
@@ -80,5 +80,5 @@ test('工作藍延伸色經過圖表、HTML 數表與 PowerPoint 原生輸出', 
   const chart = await nativeChart.async('string');
   const slide = await zip.file('ppt/slides/slide2.xml').async('string');
   for (const hex of ['4A8F5B', 'D09FE2']) assert.match(chart, new RegExp(`val="${hex}"`));
-  for (const hex of ['1E3A7A', '015224', '9D2324', 'F6F7FA']) assert.match(slide, new RegExp(`val="${hex}"`));
+  for (const hex of ['1E3A7A', '015224', '9D2324', 'F5F5F5']) assert.match(slide, new RegExp(`val="${hex}"`));
 });

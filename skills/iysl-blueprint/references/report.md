@@ -65,13 +65,13 @@
 - 預設寬度是正文欄，列印時可伸到離右紙邊 14 mm（A4 寬 146 mm）；`wide: true` 從左 22 mm 線起全寬（A4 寬 174 mm），適合長標籤或多欄。
 - 列印時圖、表、引言、摘要、清單（`list`）、流程（`process`）、比較（`compare`）與追蹤事項表（`close`）都整塊不切頁；表格超過八列才可分頁，並在下一頁重複表頭。
 
-報告與簡報共用目前生效的設計層，預設為全球藍。`scripts/report.js` 產生時同時寫入樣式與圖表顏色；換成 blue 就用 `BLUEPRINT_TOKENS=design/tokens.blue.json node scripts/report.js out/report.json out/report.html` 重建。手工組成的報告用 `node scripts/theme-css.js report.html` 同步樣式，已有內嵌 SVG 或由產生器加色的增減儲存格時，從 JSON 用同一設計層重產，以更新資料顏色。沒有檔名時，`node scripts/theme-css.js` 會把 CSS 印到終端。
+報告與簡報共用目前生效的設計層，預設為墨色。`scripts/report.js` 產生時同時寫入樣式與圖表顏色；換成 blue 就用 `BLUEPRINT_TOKENS=design/tokens.blue.json node scripts/report.js out/report.json out/report.html` 重建。手工組成的報告用 `node scripts/theme-css.js report.html` 同步樣式，已有內嵌 SVG 或由產生器加色的增減儲存格時，從 JSON 用同一設計層重產，以更新資料顏色。沒有檔名時，`node scripts/theme-css.js` 會把 CSS 印到終端。
 
 螢幕與列印字級、單位及 preset 來源見[全交付字級索引](../design/README.md#全交付字級索引)。
 
 ## 列印版面
 
-螢幕 HTML 維持 940 px 版面與設計層底色（全球藍為白底）；列印另有一套版心，不需手動設定：
+螢幕 HTML 維持 940 px 版面與設計層底色（預設墨色為白底）；列印另有一套版心，不需手動設定：
 
 - 紙張預設 A4 白紙。版心左 50 mm、正文欄 135 mm、右 25 mm，上 12 mm、下 15 mm；節標題、目錄、引言與全寬圖對齊左 22 mm 線。
 - 字級：正文 12 pt、行距 18 pt；節標題 24 pt 強調色加一條色線；摘要的建議句 16 pt；小節與圖表標題 14 pt；圖表標籤與刻度 24 viewBox units（A4 標準圖約 10 pt，依容器大小縮放）；圖說、來源與頁尾 10 pt。正文與頁尾字級對齊國發會《政府文書格式參考規範》的 12／10 點字，行距為 1.5 倍。
@@ -87,7 +87,7 @@
 node scripts/pdf.js out/report.html out/print
 ```
 
-第二個參數是輸出資料夾，會產生 `report.pdf`（檔名沿用 HTML 主檔名）、每頁 `page-NN.png` 與整份縮圖 `sheet.png`；只有一頁時沒有 `sheet.png`（`report.js` 產生的報告至少兩頁，手工單頁 HTML 才會遇到）。`--letter` 改印 Letter，左右邊界維持同樣的毫米數；`--paper clay` 改以設計層底色滿版（全球藍與預設同為白紙，clay 範例才是米色）；兩者可並用。這兩個選項會在 HTML 同一資料夾寫一份暫存副本，在 `<html>` 加上 `data-size="letter"`、`data-paper="clay"`，印完即刪除，來源 HTML 不變。
+第二個參數是輸出資料夾，會產生 `report.pdf`（檔名沿用 HTML 主檔名）、每頁 `page-NN.png` 與整份縮圖 `sheet.png`；只有一頁時沒有 `sheet.png`（`report.js` 產生的報告至少兩頁，手工單頁 HTML 才會遇到）。`--letter` 改印 Letter，左右邊界維持同樣的毫米數；`--paper clay` 改以設計層底色滿版（預設為白紙，clay 範例才是米色）；兩者可並用。這兩個選項會在 HTML 同一資料夾寫一份暫存副本，在 `<html>` 加上 `data-size="letter"`、`data-paper="clay"`，印完即刪除，來源 HTML 不變。
 
 腳本依序找 `BLUEPRINT_CHROME` 指定的執行檔、PATH 上的 `google-chrome`、`chromium`、`chrome`、`msedge`，再找 macOS 與 Windows 的 Chrome、Chromium、Edge、Brave 安裝位置，以 headless 模式列印；另需 Poppler 的 `pdftoppm`、`pdftotext` 與 `ffmpeg`。不認得的參數（例如打錯的 `--leter`，或把 `--paper clay` 包成一個參數）與 `clay` 以外的紙色會印用法並以結束碼 2 結束。找不到瀏覽器時印「找不到 Chrome、Edge、Chromium 或 Brave；設 BLUEPRINT_CHROME 指向瀏覽器執行檔後重跑。」並以非零結束碼結束。
 

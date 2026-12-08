@@ -1,14 +1,16 @@
 # Blueprint 設計層
 
-Blueprint 的視覺規格。預設使用全球藍，B′ 深藍與 clay 保留為選用設計層範例；顏色、字級、邊界、線寬與斜線填色都由設計層提供。
+Blueprint 的視覺規格。預設以墨色排版，B′ 深藍與 clay 保留為選用設計層範例；顏色、字級、邊界、線寬與斜線填色都由設計層提供。
 
-- `tokens.json`：預設工作藍延伸設計層；白底封面（40 pt）與白底深海藍章節（36 pt＋進度尺標），頁標題 24 pt 深海藍、次標題 18 pt、內文 16 pt 近黑、圖表與表格 14 pt、標籤 12 pt、來源與註解 11 pt，附極淡暖米底（`#F6F5F1`）與低飽和暖銅（`#9B7E52`）。
+- `tokens.json`：預設墨色設計層；白底封面（40 pt）與白底墨色章節（36 pt＋進度尺標），頁標題 24 pt 墨黑、次標題 18 pt、內文 16 pt 近黑、圖表與表格 14 pt、標籤 12 pt、來源與註解 11 pt，附極淡暖米底（`#F6F5F1`）與低飽和暖銅（`#9B7E52`）。
 - `tokens.blue.json`：B′ 深藍設計層範例，並非原全球藍。
 - `tokens.clay.json`：clay 配色範例，不是預設。
 - `read.json`：閱讀版（`mode: "read"`）疊在設計層上的覆寫：字級、上下邊界（含標題到 `lede` 的 `ledeGap`、columns 正文到 `takeaway` 的 `takeawayGap`，各至少一個正文行高）、證據圖寬與容量（含填滿門檻 `minFill`、points 點數、panels 註行數）。現場與閱讀版都以精確行距（pt）排字，PowerPoint 的行高與版型估算一致；行高實值見 [spec.md](spec.md)。
-- 設計層可選的 `screen.type` 區塊：HTML 的 CSS px 字級，`body`、`small`、`sub`、`title`、`display` 分別控制正文、小字、小標題、節標題與封面標題。內建全球藍、clay／blue 都明填 16／14／18／28／52 px，與簡報 `type`、閱讀版 `read.json`、列印 `print.type` 分開。舊自訂設計層未填的欄位，維持原本對應簡報字級除以 2 的換算（`small` 對應 `type.label.px`）；填齊即可獨立控制。報告 SVG 圖表採獨立預設，見下方全交付索引。
+- 設計層可選的 `screen.type` 區塊：HTML 的 CSS px 字級，`body`、`small`、`sub`、`title`、`display` 分別控制正文、小字、小標題、節標題與封面標題。內建墨色、clay／blue 都明填 16／14／18／28／52 px，與簡報 `type`、閱讀版 `read.json`、列印 `print.type` 分開。舊自訂設計層未填的欄位，維持原本對應簡報字級除以 2 的換算（`small` 對應 `type.label.px`）；填齊即可獨立控制。報告 SVG 圖表採獨立預設，見下方全交付索引。
 - 設計層的 `print` 區塊：報告列印的邊界（mm；`indent`、`gutter` 是 22／14 mm 線內側的正文內距）與字級（pt），由 `scripts/theme-css.js` 輸出成 `--cp-print-*` 變數；缺少時用預設值。
-- `spec.md`：頁面格線、字級、線寬、刻度、來源列、標註規則、資料顯示、版型與 PowerPoint 輸出對應；色碼描述預設全球藍。
+- `spec.md`：頁面格線、字級、線寬、刻度、來源列、標註規則、資料顯示、版型與 PowerPoint 輸出對應；色碼描述預設墨色。
+
+用色調整可依[逐頁用色診斷](../evals/README.md#改設計時對照用色)比對彩色與灰階輸出。
 
 ## 全交付字級索引
 
@@ -16,7 +18,7 @@ Blueprint 的視覺規格。預設使用全球藍，B′ 深藍與 clay 保留�
 
 | 交付／用途 | 預設與單位 | preset 來源與套用方式 |
 | --- | --- | --- |
-| PPTX 現場 `present` | 封面 40、章節與一句話 36、頁標題 24、次標題 18、正文 16、圖表副標 15、圖表軸標／資料標籤／表格正文 14、一般標籤／表頭 12、來源／註解／頁碼 11 pt | 自動生成：生效設計層的 `type`；設計 px ÷ 2 = PPTX pt。各層級嚴格遞減（次標題 > 正文 > 圖表／表格 > 標籤 > 來源註解），標題用深海藍、正文維持近黑。 |
+| PPTX 現場 `present` | 封面 40、章節與一句話 36、頁標題 24、次標題 18、正文 16、圖表副標 15、圖表軸標／資料標籤／表格正文 14、一般標籤／表頭 12、來源／註解／頁碼 11 pt | 自動生成：生效設計層的 `type`；設計 px ÷ 2 = PPTX pt。各層級嚴格遞減（次標題 > 正文 > 圖表／表格 > 標籤 > 來源註解），標題用墨黑、正文維持近黑。 |
 | PPTX 閱讀 `read` | 封面 36、章節與一句話 32、頁標題 22、次標題 16、正文 14、圖表及表格 12、一般標籤 12、來源／註腳／頁碼 10 pt | 自動生成：`read.json` 疊在當前設計層上，字級以設計 px 儲存，同樣除以 2。 |
 | 螢幕 HTML | 正文 16、小字／來源 14、副標 18、節標題 28、封面 32–52 CSS px；圖表標籤 24 viewBox units | 自動生成：設計層 `screen.type`、報告圖表獨立預設與響應式 CSS。SVG 數字是內部座標單位，實際字級隨容器／viewBox 比例變動；不隨 present 圖表字級放大。 |
 | HTML → print／PDF | 正文 12 pt、行距 18 pt；來源／圖說／小字 10 pt；節標題 24、副標／圖表標題 14、封面 30、摘要建議句 16 pt；圖表標籤與刻度均 24 viewBox units | 自動生成：設計層 `print.type`、`scripts/theme-css.js` 與報告 SVG 預設。A4 標準圖寬 146 mm、viewBox 寬約 980 時，24 units 約 10 pt；寬圖或其他尺寸另算。正文、表頭與小字使用列印 pt，不沿用螢幕 CSS px。 |
@@ -28,7 +30,7 @@ Blueprint 的視覺規格。預設使用全球藍，B′ 深藍與 clay 保留�
 
 ### 來源與尺寸換算
 
-現場正文／圖表 20／16 pt 採用 [BCG 2018 Format Guide 第 26–27 頁的第三方轉載](https://www.scribd.com/document/895431699/Format-Guide)所載 Key Message／Detail 基線；閱讀版原本也用該基線的 12／10 pt，2026-11 因讀者多在螢幕上看、整頁縮小後太小，改為 14／12 pt，來源 10 pt。這不是三家顧問公司的共同現行規範。A4 報告正文 12 pt、來源與頁尾 10 pt，對齊國發會《政府文書格式參考規範》（105 年 4 月修正）一般資訊 12 點字、頁尾 10 點字，也是臺灣學位論文的常見正文字級，行距 1.5 倍。繁中來源與註腳、HTML、Office 與獨立圖檔等其餘數值均為 Blueprint 的媒介設計選擇。
+早期現場正文／圖表曾以 20／16 pt 參考 [BCG 2018 Format Guide 第 26–27 頁的第三方轉載](https://www.scribd.com/document/895431699/Format-Guide)所載 Key Message／Detail 基線；閱讀版原本也用該基線的 12／10 pt，2026-11 因讀者多在螢幕上看、整頁縮小後太小，改為 14／12 pt，來源 10 pt。這不是三家顧問公司的共同現行規範。A4 報告正文 12 pt、來源與頁尾 10 pt，對齊國發會《政府文書格式參考規範》（105 年 4 月修正）一般資訊 12 點字、頁尾 10 點字，也是臺灣學位論文的常見正文字級，行距 1.5 倍。繁中來源與註腳、HTML、Office 與獨立圖檔等其餘數值均為 Blueprint 的媒介設計選擇。
 
 PPTX pt 是原尺寸的名義字級。縮印後實際 pt = 名義 pt × 實際列印寬度 ÷ 原投影片寬度；13.333 in 投影片配滿 A4 橫式寬 297 mm 約為 0.88 倍，因此閱讀版 14／12／10 pt 約成 12.3／10.6／8.8 pt，印表機邊界可能再縮小。這與直接生成 A4 報告的 12／10 pt 是不同路徑。
 
@@ -50,8 +52,8 @@ node scripts/check-design.js design/tokens.blue.json
 npm test
 ```
 
-`node scripts/check-design.js [tokens.json]` 省略檔案時檢查目前生效的設計層；明確指定檔案則只檢查該檔。檢查涵蓋文字對比、標籤可讀性、焦點與類別的色差、色盲模擬，以及有序配色的明暗與色相。警告會列出需要直接標值或表格的情況；有失敗時結束碼為 1，通過為 0。`npm test` 檢查預設層及選用設計層；程式檢查不代表實際畫面已驗收。
+`node scripts/check-design.js [tokens.json]` 省略檔案時檢查目前生效的設計層；明確指定檔案則只檢查該檔。預設層啟用 `colorChecks.neutralInk`，正文、次要文字、標題、封面、無焦點資料和表格線的 OKLab 彩度上限為 0.015。檢查涵蓋文字對比、標籤可讀性、焦點與類別的色差、色盲模擬，以及有序配色的明暗與色相。警告會列出需要直接標值或表格的情況；有失敗時結束碼為 1，通過為 0。`npm test` 檢查預設層及選用設計層；程式檢查不代表實際畫面已驗收。
 
 範例資料都是虛構的「河港市共享單車」。
 
-預設 `font.display` 為 `Cambria`、`PMingLiU`、`Songti TC`，用於封面與章節標題；PowerPoint 展示文字用 Cambria／PMingLiU，HTML 可回退 Songti TC。其餘 PowerPoint 文字仍由 `font.slide` 決定（微軟正黑體）。有 `color.cover` 時使用白封面與深藍章節；未設定的選用層維持既有深底封面與淡底章節。
+預設 `font.display` 為 `Cambria`、`PMingLiU`、`Songti TC`，用於封面與章節標題；PowerPoint 展示文字用 Cambria／PMingLiU，HTML 可回退 Songti TC。其餘 PowerPoint 文字仍由 `font.slide` 決定（微軟正黑體）。預設 `color.sectionPaper` 與 `color.closePaper` 使用白底，舊層只有 `cover` 時維持深底章節；未設定的選用層維持既有深底封面與淡底章節。

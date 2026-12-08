@@ -2,7 +2,8 @@
 // dominant-baseline or CSS, so PowerPoint's SVG renderer and resvg agree.
 // node scripts/svg.js chart.json out.svg [--bare] [--width inches] [--height px]
 import { readFileSync, writeFileSync } from 'node:fs';
-import { T, C, FONT_FAMILY, prepare, formatValue, tickText, textWidth, boxesOverlap, segmentHitsBox } from './core.js';
+import { T, C, MARK, FONT_FAMILY, prepare, formatValue, tickText, textWidth, boxesOverlap, segmentHitsBox } from './core.js';
+import { swimlaneLayout } from './swimlane.js';
 import { isMain } from './main.js';
 
 // Drawing is synchronous, as is the BOXES collector below. Restore sizes after each render.
@@ -187,7 +188,7 @@ DRAW.line = (m, W, H, warn) => {
     if (s.peak >= 0) {
       const [px, py] = [xs[s.peak], sy(s.values[s.peak])];
       P.push(circle(px, py, 5, { fill: s.color }));
-      P.push(text(px, py - 14, s.texts[s.peak], { fill: C.focus, weight: 600, anchor: 'middle' }));
+      P.push(text(px, py - 14, s.texts[s.peak], { fill: s.color, weight: 600, anchor: 'middle' }));
       const box = boxOf(px, py - 14, s.texts[s.peak], PX, 'middle');
       for (const l of lines) {
         if (l.runs.some((r) => r.some((p, k) => k > 0 && segmentHitsBox(r[k - 1], p, box, PX * 0.15)))) warn(`標籤「${s.texts[s.peak]}」壓到「${l.name}」的線`);
@@ -196,7 +197,7 @@ DRAW.line = (m, W, H, warn) => {
   }
   const labels = spread(ends.map((s) => ({ s, y: sy(s.values[s.last]) })), LINE * 0.9, y0, y1, warn);
   for (const { s, y } of labels) {
-    const fill = s.focus ? C.focus : C.textSecondary;
+    const fill = s.focus ? s.color : C.textSecondary;
     const weight = s.focus ? 600 : undefined;
     P.push(text(x1 + 14, mid(y), s.name, { fill, weight }));
     P.push(text(x1 + 14 + textWidth(s.name, PX) + textWidth('  ', PX), mid(y), s.texts[s.last], { fill, weight }));
@@ -213,7 +214,7 @@ DRAW.multiples = (m, W, H) => {
   m.series.forEach((s, i) => {
     const x0 = i * (pw + gap), x1 = x0 + pw;
     P.push(text(x0, LINE * 0.8, s.name, { fill: C.text, weight: 600 }));
-    if (s.last >= 0) P.push(text(x1, LINE * 0.8, s.texts[s.last], { fill: C.focus, weight: 600, anchor: 'end' }));
+    if (s.last >= 0) P.push(text(x1, LINE * 0.8, s.texts[s.last], { fill: s.color, weight: 600, anchor: 'end' }));
     for (const t of m.axis.ticks) P.push(line(x0, sy(t), x1, sy(t), { stroke: t === m.axis.lo ? C.gray : C.grid }));
     const xs = m.x.map((_, j) => x0 + 4 + (j * (pw - 8)) / (m.x.length - 1));
     for (const r of runs(s.values, (v, j) => [xs[j], sy(v)])) {
@@ -450,7 +451,7 @@ DRAW.dumbbell = (m, W, H) => {
       const outward = live.length === 1 || k === 0 ? 'end' : 'start';
       const newer = p.j === 1;
       P.push(text(p.x + (outward === 'end' ? -14 : 14), mid(cy), r.texts[p.j], {
-        fill: newer ? C.focus : C.textSecondary, weight: newer ? 600 : undefined, anchor: outward,
+        fill: newer ? MARK : C.textSecondary, weight: newer ? 600 : undefined, anchor: outward,
       }));
     });
     if (a && b && r.delta) P.push(text((a.x + b.x) / 2, cy - 16, r.delta.text, { fill: r.delta.color, weight: 600, anchor: 'middle' }));
@@ -623,13 +624,13 @@ DRAW.combo = (m, W, H, warn) => {
   m.amount.values.forEach((v, i) => {
     if (v === null) return;
     const ya = Math.min(syA(0), syA(v)), yb = Math.max(syA(0), syA(v));
-    P.push(rect(xs[i] - bw / 2, ya, bw, Math.max(yb - ya, v === 0 ? 1 : 0), { fill: C.focus }));
+    P.push(rect(xs[i] - bw / 2, ya, bw, Math.max(yb - ya, v === 0 ? 1 : 0), { fill: MARK }));
     P.push(text(xs[i], v >= 0 ? ya - 8 : yb + PX + 2, m.amount.texts[i], { fill: C.text, anchor: 'middle' }));
   });
   P.push(line(x0, syA(0), x1, syA(0)));
   for (const run of runs(m.rate.values, (v, i) => [xs[i], syR(v)])) {
-    if (run.length > 1) P.push(path(run, { stroke: C.focus, width: T.stroke.focusLine }));
-    for (const [x, y] of run) P.push(circle(x, y, 5, { fill: C.focus }));
+    if (run.length > 1) P.push(path(run, { stroke: MARK, width: T.stroke.focusLine }));
+    for (const [x, y] of run) P.push(circle(x, y, 5, { fill: MARK }));
   }
   m.rate.values.forEach((v, i) => {
     if (v !== null) P.push(text(xs[i], syR(v) - 12, m.rate.texts[i], { fill: C.text, anchor: 'middle' }));
@@ -658,7 +659,7 @@ DRAW.bullet = (m, W, H, warn) => {
     }
     if (r.actual !== null) {
       const xa = sx(Math.min(0, r.actual)), xb = sx(Math.max(0, r.actual));
-      P.push(rect(xa, cy - bh / 2, xb - xa, bh, { fill: C.focus }));
+      P.push(rect(xa, cy - bh / 2, xb - xa, bh, { fill: MARK }));
       P.push(text(r.actual >= 0 ? xb + 8 : xa - 8, mid(cy), r.actualText, { fill: C.text, anchor: r.actual >= 0 ? 'start' : 'end' }));
     }
     if (r.target !== null) {
@@ -841,7 +842,7 @@ DRAW.box = (m, W, H, warn) => {
   bottomAxis(m.axis, sx, y1, x0, x1, P);
   const band = y1 / m.groups.length, bh = clamp(band * 0.42, 18, 44);
   m.groups.forEach((g, i) => {
-    const cy = band * (i + 0.5), color = m.groups.some((group) => group.focus) && !g.focus ? C.gray : C.focus;
+    const cy = band * (i + 0.5), color = g.focus ? C.focus : m.groups.some((group) => group.focus) ? C.gray : MARK;
     P.push(text(0, mid(cy), g.label, { fill: C.text }));
     P.push(line(sx(g.min), cy, sx(g.max), cy, { stroke: C.gray, width: T.stroke.otherLine }));
     P.push(line(sx(g.min), cy - bh * 0.35, sx(g.min), cy + bh * 0.35, { stroke: C.gray, width: 2 }));
@@ -853,6 +854,30 @@ DRAW.box = (m, W, H, warn) => {
   });
   if (band < PX * 1.7) warn('箱型圖的群組太多，標籤可能擠在一起');
   return P.join('');
+};
+
+DRAW.swimlane = (m, W, H) => {
+  const { lanes, nodes, nodeWidth, nodeHeight, gap, leading } = swimlaneLayout(m, W, H, PX, textWidth);
+  const parts = [];
+  const labels = (rows, x, cy, opts) => rows.forEach((row, i) => {
+    parts.push(text(x, mid(cy + (i - (rows.length - 1) / 2) * leading), row, opts));
+  });
+  for (const lane of lanes) {
+    labels(lane.rows, 1, lane.cy, { fill: C.textSecondary, weight: 600 });
+    parts.push(line(0, lane.bottom - 1, W, lane.bottom - 1, { stroke: C.grid }));
+  }
+  nodes.forEach((node, i) => {
+    if (i) {
+      const prev = nodes[i - 1], bend = node.x - gap / 2;
+      parts.push(path([[prev.x + nodeWidth, prev.cy], [bend, prev.cy], [bend, node.cy], [node.x - 2, node.cy]], { stroke: C.gray, width: 2 }));
+      parts.push(path([[node.x - 10, node.cy - 5], [node.x - 2, node.cy], [node.x - 10, node.cy + 5]], { stroke: C.gray, width: 2 }));
+    }
+    const top = node.cy - nodeHeight / 2;
+    parts.push(rect(node.x, top, nodeWidth, nodeHeight, { fill: C.tint }));
+    if (node.focus) parts.push(rect(node.x, top, nodeWidth, T.stroke.focusRule, { fill: C.focus }));
+    labels(node.rows, node.x + nodeWidth / 2, node.cy, { anchor: 'middle', fill: C.text, weight: node.focus ? 700 : 400 });
+  });
+  return parts.join('');
 };
 
 DRAW.ordered = (m, W, H, warn) => {
@@ -940,7 +965,8 @@ export function framed(spec, opts = {}) {
 }
 
 // Keep enough vertical space for document charts whose categories run down the page.
-export function reportHeight(model) {
+export function reportHeight(model, width = Math.round(6.8 * T.slide.pxPerIn), px = T.screen?.type?.chart ?? 24) {
+  if (model.kind === 'swimlane') return Math.max(360, swimlaneLayout(model, width, null, px, textWidth).naturalHeight);
   const count = {
     rank: model.rows?.length, slope: model.rows?.length, share: model.rows?.length,
     strip: model.groups?.length, dumbbell: model.rows?.length, funnel: model.steps?.length,
@@ -967,7 +993,7 @@ if (isMain(import.meta.url)) {
     const opts = {};
     if (bare || width !== undefined) opts.width = Math.round(Number(width ?? 6.8) * T.slide.pxPerIn);
     if (height !== undefined) opts.height = Number(height);
-    else if (bare) opts.height = reportHeight(prepare(spec));
+    else if (bare) opts.height = reportHeight(prepare(spec), opts.width, PX);
     const out = bare || noFrame ? render(spec, opts) : framed(spec, opts);
     writeFileSync(output, out.svg);
     if (bare) {

@@ -49,3 +49,9 @@ node evals/check-report.mjs out/report.html script.md out/report.json
 生成與驗收使用相同設計層；修改圖表、設計層或元件排列後，先重新生成 HTML；先前版本產生、沒有資料表的 HTML 也要重新生成，否則資料表數量不符。這個入口核對產生器的完整 SVG，手改 SVG 的標籤、形狀或屬性也會被拒絕（LF／CRLF 換行相容）。圖表原始資料的控制欄位 `digits` 與數字 `focus` 沿用簡報規則，不當成量測值。
 
 省略第三個參數仍使用既有嚴格路徑：`node evals/check-report.mjs out/report.html script.md`。此路徑不啟用新的衍生標籤放行，仍核對可見 SVG 文字，保留既有刻度與自動圖表編號處理。自動通過不等於數字的指標、單位、期間、分母或來源已經人工確認，也不代表瀏覽器排版、PowerPoint 原生編輯或讀者理解已驗收。
+
+## 改設計時對照用色
+
+用同一份原稿、同一個渲染器和相同尺寸重出修改前後的 PNG，再執行 `python3 evals/ink-audit.py before/ after/ --gray-dir gray/`（需 Pillow）。每頁輸出兩種比例：RGB 最大與最小通道相差至少 16 的有彩像素，以及藍通道高出紅、綠兩者至少 16 的像素。數字用來定位要看的頁；區分類別填色、圖片和裝飾仍須看實頁。灰階頁應能靠文字、粗細、位置或順序找到同一結論。彩色比例不設全份通用門檻。
+
+`node scripts/check-design.js --apca` 額外列出標題、正文、次要文字和焦點字對紙面的 APCA Lc（需開發依賴）。和實際字級、字重、投影或閱讀大小一起檢視；既有對比及色覺檢查仍獨立執行。

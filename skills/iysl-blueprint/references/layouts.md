@@ -68,7 +68,7 @@
 
 預設設計層下，三步的 `heading` 每行約 14 字、`body` 約 16 字；六步分別約 6 字、7 字。先以短標題加一至兩行說明編排，再看警告與預覽。`process`、`columns` 從標題／`lede` 下的內容起點向下排，`statement` 的大字判斷在頁面垂直置中，過高時從標題位置開始。
 
-`flow.visual` 為 `{nodes: [{label?, heading, body?}], connectors?, focus?, note?}`。`nodes` 建議 2～5 個方框，由左到右閱讀；`connectors` 是長度比方框少一的符號陣列，每段預設「→」，可用「＋」或「＝」。`focus` 是從 0 起算的方框索引，預設最後一個，該框填滿重點色並使用設計層對應文字色。`note` 是方框下一行補充；節點選填格省略時不留佔位。
+`flow.visual` 為 `{nodes: [{label?, heading, body?}], connectors?, focus?, note?}`。`nodes` 建議 2～5 個方框，由左到右閱讀；`connectors` 是長度比方框少一的符號陣列，每段預設「→」，可用「＋」或「＝」。`focus` 是從 0 起算的方框索引，預設墨色層只有明示焦點的方框帶藍色頂線；舊設計層仍使用原有的焦點色塊。`note` 是方框下一行補充；節點選填格省略時不留佔位。
 
 `columns.visual` 為 `{items: [{kicker?, value?, unit?, digits?, heading, body?}], focus?}`。`items` 建議 2～4 欄：每欄上緣細線、小字 `kicker`、可選大數字 `value`、粗體 `heading` 與 `body`。`value` 是數字時依 `digits` 格式化；`focus` 是從 0 起算的欄索引，省略時各欄同重。
 
