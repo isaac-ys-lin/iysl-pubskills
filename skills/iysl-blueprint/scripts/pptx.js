@@ -833,7 +833,9 @@ LAYOUT.section = (slide, ctx) => {
     const current = name === (page.kicker ?? page.claim);
     if (current) box(slide, x, rulerY, segW, T.stroke.focusRule, darkSection ? ink : MARK);
     else rule(slide, x, rulerY + 3, x + segW, rulerY + 3, darkSection ? muted : C.gray);
-    text(slide, name, { x, y: rulerY + 4 + 16, w: segW, h: LABEL * LH, color: current ? (darkSection ? ink : MARK) : muted, bold: current });
+    // Many sections make each segment narrow: a key-plate name may take the second line the gap below has room for.
+    const rows = PLATE ? checkWrap(ctx, `段落標籤「${name}」`, name, LABEL, segW, 2) : 1;
+    text(slide, name, { x, y: rulerY + 4 + 16, w: segW, h: Math.min(rows, 2) * LABEL * LH, color: current ? (darkSection ? ink : MARK) : muted, bold: current });
   });
   // The design layer's section size, capped by display so read decks shrink it too.
   const D = Math.min(T.type.section?.px ?? Infinity, T.type.display.px);

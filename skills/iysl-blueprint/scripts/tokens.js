@@ -15,7 +15,7 @@ const PRINT = { paper: '#fff', margin: { top: 12, right: 14, bottom: 15, left: 2
   type: { body: 12, leading: 18, heading: 24, sub: 14, small: 10, cover: 30, summary: 16 } };
 
 // Which settings does the code actually read? With <BRAND>_TOKENS_TRACE=file every leaf a process reads is appended to that
-// file when it exits; tests/tokens-live.test.js runs the builders this way and fails on a setting nothing reads.
+// file when it exits; tests/keyplate.test.js runs the builders this way and fails on a setting nothing reads.
 const TRACE = process.env[`${ENV}_TOKENS_TRACE`];
 const read = new Set();
 if (TRACE) process.on('exit', () => appendFileSync(TRACE, [...read].join('\n') + '\n'));
@@ -31,18 +31,14 @@ function traced(value, path) {
 }
 
 // Explicit and environment paths follow cwd; the default follows this module.
-export function loadTokens(path) {
-  const tokens = load(path);
-  return TRACE ? traced(tokens, '') : tokens;
-}
-
-function load(path = process.env[`${ENV}_TOKENS`] || fileURLToPath(new URL('../design/tokens.json', import.meta.url))) {
+export function loadTokens(path = process.env[`${ENV}_TOKENS`] || fileURLToPath(new URL('../design/tokens.json', import.meta.url))) {
   let tokens;
   try {
     tokens = JSON.parse(readFileSync(path, 'utf8'));
   } catch (error) {
     throw new Error(`無法載入 ${BRAND} 設計層 ${path}：${error instanceof SyntaxError ? 'JSON 格式錯誤' : '檔案無法讀取'}`, { cause: error });
   }
+  if (TRACE) tokens = traced(tokens, '');
   tokens.print = { paper: tokens.print?.paper ?? PRINT.paper, margin: { ...PRINT.margin, ...tokens.print?.margin }, type: { ...PRINT.type, ...tokens.print?.type } };
   if (MODE !== 'read') return tokens;
   const read = JSON.parse(readFileSync(new URL('../design/read.json', import.meta.url), 'utf8'));

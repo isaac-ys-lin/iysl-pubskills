@@ -11,7 +11,7 @@
 產生 HTML → 驗收 → 看螢幕寬度，HTML 就是成品。使用者要列印或 PDF 時才加第 5 步。
 
 1. 讀原稿，寫下讀者要帶走的一句話；替每節先寫一句判斷。沿用已知對象、目的及其先備知識，只有缺口會改變取捨時才詢問一次，依 [SKILL.md 原則 6](../SKILL.md#原則)安排解釋並在交付前檢查理解斷點；核對單位、期間、來源與缺口，不補造數字。
-2. 寫 `out/report.json`：封面、摘要，再依判斷寫各節的元件。摘要左側放建議，右側只放支撐它的數字。欄位見下方〈report.json〉。依[圖表選單](charts.md)主動判斷哪項證據適合用圖。每張圖的輸入另存 JSON（格式見[圖表選單](charts.md)），圖表 JSON 必須填 `source`；無數字時使用段落、清單或流程。選單沒有能畫出主張的圖時，用 `figure` 元件放[自畫圖](charts.md#自畫圖)。
+2. 寫 `out/report.json`：封面、摘要，再依判斷寫各節的元件。摘要左側放建議，右側只放支撐它的數字。欄位見下方〈report.json〉。依[圖表選單](charts.md)主動判斷哪項證據適合用圖。每張圖的輸入另存 JSON（格式見[圖表選單](charts.md)），圖表 JSON 必須填 `source`；無數字時使用段落、清單或流程，結構本身是重點時才用[概念圖解](charts.md#概念圖解)。選單沒有能畫出主張的圖時，用 `figure` 元件放[自畫圖](charts.md#自畫圖)。
 3. 產生 HTML：`node scripts/report.js out/report.json out/report.html`，結尾印「完成：N 節、M 張圖，K 項警告」（節數含摘要）。
 4. 驗收：`node evals/check-report.mjs out/report.html script.md out/report.json`，核對所有可見文字與 SVG 數字、未填的 `{{…}}` 示意文字，以及每張圖都有含「來源」的圖說。座標軸刻度（`data-tick`）和簡報驗收一樣不核對，產生器加的「圖 N」「表 N」標籤（`data-label`）也不核對；其他數字，包括摘要、引言與資料標籤，都必須出現在原稿，或在同節寫出可核對的加減算式。範例：`node scripts/report.js examples/report.json out/report.html`，再 `node evals/check-report.mjs out/report.html evals/fixtures/explain-script.md examples/report.json`。
 
@@ -46,9 +46,9 @@
 | `type` | 用途 | 欄位 |
 | --- | --- | --- |
 | `text` | 段落，說明原因、限制或下一步。 | `text` |
-| `callout` | 需要讀者停下來記住的一句結論。螢幕是色框；列印是引言：24 pt 強調色、一般字重、無框，對齊左 22 mm 線。 | `text` |
-| `chart` | 有數據可畫時。 | `title`（圖上方標題與無障礙名稱）、`chart`（圖表 JSON 路徑，相對於 `report.json`；或圖表物件）、選用 `note`（圖下方附註）、`wide` |
-| `figure` | 選單沒有、自己畫的圖。 | `title`（圖上方標題與無障礙名稱）、`figure`（SVG 檔路徑，相對於 `report.json`）、`source`（圖說的來源，必填）、選用 `note`、`wide`；寫法見[自畫圖](charts.md#自畫圖) |
+| `callout` | 需要讀者停下來記住的一句結論。螢幕是淡底框；列印是引言：24 pt 結構色（預設層為石墨灰）、一般字重、無框，對齊左 22 mm 線。 | `text` |
+| `chart` | 有數據可畫時；或原稿寫明的結構要用[概念圖解](charts.md#概念圖解)呈現時。 | `title`（圖上方標題與無障礙名稱）、`chart`（圖表或圖解 JSON 路徑，相對於 `report.json`；或圖表物件）、選用 `note`（圖下方附註）、`wide` |
+| `figure` | 選單沒有、自己畫的圖。 | `title`（圖上方標題與無障礙名稱）、`figure`（SVG 檔路徑，相對於 `report.json`）、`source`（圖說的來源，必填）、選用 `note`、`wide`、`palette: "source"`（保留原圖配色）；寫法見[自畫圖](charts.md#自畫圖) |
 | `table` | 需要逐格比對精確數值。 | 同[表格圖種](charts.md#表格-table)：`columns`、`rows`、選用 `total`、`emphasis`、`caption`（表上方標題）；另可選 `note`、`source`（表下方小字）與 `wide` |
 | `compare` | 在幾個方案間取捨。 | 同簡報 `compare`：`rows`、`options: [{name, recommended?, values}]`、選用 `caption` |
 | `list` | 逐項列出原因、觀察或待查問題。 | `items: [{heading, body?}]` |
@@ -60,21 +60,23 @@
 
 - 圖與表各自自動編號。圖上方是「圖 N」標籤與 `title`；圖下方的圖說（figcaption）依序是單位、期間、附註、來源，由圖表 JSON 的 `unit`、`period`、`note`、`source` 與元件的 `note` 組成，缺值項目也寫進附註。
 - 圖說最後有收合的「查看資料」，照圖表 JSON 原樣列出輸入數字（至多六位小數）：不依 `digits` 四捨五入，缺值標「未提供」，用五數摘要的箱型圖逐項標名。參考線、分割線與基準的位置附在表下；讀者展開就能把每個圖形對回原始數字和來源。只在螢幕顯示，列印與 PDF 不出現；`table` 圖種本身就是數字，不另附。驗收器帶 report.json 時會逐字比對這張表，手改數字會被擋下；先前版本產生、沒有這張表的 HTML，要重新產生後再帶 report.json 驗收。
-- `figure` 元件與圖表共用「圖 N」編號；圖說是 `note` 與 `source`，沒有「查看資料」。驗收器帶 report.json 時逐字比對 SVG 檔並核對圖上文字的數字，改圖後要重產 HTML。
+- `figure` 元件與圖表共用「圖 N」編號；圖說是 `note` 與 `source`，沒有「查看資料」。驗收器帶 report.json 時逐字比對 SVG 檔並核對圖上文字的數字，改圖後要重產 HTML。預設層上，自畫圖用了設計層以外的顏色、漸層、陰影或濾鏡會讓 `scripts/report.js` 失敗；圖的顏色本身就是內容時，在元件加 `"palette": "source"`。
+- 概念圖解（`swimlane`、`tree`、`stages`、`quadrant`、`loop`、`layers`）放在 `chart` 元件，和圖表一樣編「圖 N」、圖解 JSON 一樣要填 `source`。高度隨內容決定；正文欄比簡報窄，放得下的標籤較短（見[標籤容量](charts.md#標籤容量)），`wide: true` 會把畫布加寬。超過預算或標籤放不進兩行時 `scripts/report.js` 直接報錯，依訊息縮短文字、減少項目或拆成兩張圖。「查看資料」會用表格重述圖解的結構（例如每個項目的上一層、每個環節接著推動誰），看不到圖的讀者也讀得到。驗收器只核對數字，圖解的標籤是否忠於原稿要自己對。
+- 類別預設用灰階加標籤分辨；某一張圖非用色相不可時，在該圖的 JSON 加 `"palette": "hue"`。報告沒有頁的概念，專色額度以每張圖計：一張圖標超過 2 處焦點會警告（圖解會報錯）。
 - 表的「表 N」標籤與 `caption` 在表上方；填了 `note` 或 `source` 就在表下方印「附註：…｜來源：…」。
 - 預設寬度是正文欄，列印時可伸到離右紙邊 14 mm（A4 寬 146 mm）；`wide: true` 從左 22 mm 線起全寬（A4 寬 174 mm），適合長標籤或多欄。
 - 列印時圖、表、引言、摘要、清單（`list`）、流程（`process`）、比較（`compare`）與追蹤事項表（`close`）都整塊不切頁；表格超過八列才可分頁，並在下一頁重複表頭。
 
-報告與簡報共用目前生效的設計層，預設為墨色。`scripts/report.js` 產生時同時寫入樣式與圖表顏色；換成 blue 就用 `BLUEPRINT_TOKENS=design/tokens.blue.json node scripts/report.js out/report.json out/report.html` 重建。手工組成的報告用 `node scripts/theme-css.js report.html` 同步樣式，已有內嵌 SVG 或由產生器加色的增減儲存格時，從 JSON 用同一設計層重產，以更新資料顏色。沒有檔名時，`node scripts/theme-css.js` 會把 CSS 印到終端。
+報告與簡報共用目前生效的設計層，預設是黑白加一個專色的黑版層（見[設計層說明](../design/README.md)）。`scripts/report.js` 產生時同時寫入樣式與圖表顏色；換成 blue 就用 `BLUEPRINT_TOKENS=design/tokens.blue.json node scripts/report.js out/report.json out/report.html` 重建。手工組成的報告用 `node scripts/theme-css.js report.html` 同步樣式，已有內嵌 SVG 或由產生器加色的增減儲存格時，從 JSON 用同一設計層重產，以更新資料顏色。沒有檔名時，`node scripts/theme-css.js` 會把 CSS 印到終端。
 
 螢幕與列印字級、單位及 preset 來源見[全交付字級索引](../design/README.md#全交付字級索引)。
 
 ## 列印版面
 
-螢幕 HTML 維持 940 px 版面與設計層底色（預設墨色為白底）；列印另有一套版心，不需手動設定：
+螢幕 HTML 維持 940 px 版面與設計層底色（預設層為白底）；列印另有一套版心，不需手動設定：
 
 - 紙張預設 A4 白紙。版心左 50 mm、正文欄 135 mm、右 25 mm，上 12 mm、下 15 mm；節標題、目錄、引言與全寬圖對齊左 22 mm 線。
-- 字級：正文 12 pt、行距 18 pt；節標題 24 pt 強調色加一條色線；摘要的建議句 16 pt；小節與圖表標題 14 pt；圖表標籤與刻度 24 viewBox units（A4 標準圖約 10 pt，依容器大小縮放）；圖說、來源與頁尾 10 pt。正文與頁尾字級對齊國發會《政府文書格式參考規範》的 12／10 點字，行距為 1.5 倍。
+- 字級：正文 12 pt、行距 18 pt；節標題 24 pt 標題色，上方一條細線；摘要的建議句 16 pt；小節與圖表標題 14 pt；圖表標籤與刻度 24 viewBox units（A4 標準圖約 10 pt，依容器大小縮放）；圖說、來源與頁尾 10 pt。正文與頁尾字級對齊國發會《政府文書格式參考規範》的 12／10 點字，行距為 1.5 倍。
 - 頁尾在右下：「報告名 | 頁碼 / 總頁數」；手工 HTML 的 `<html>` 沒有 `--report-title` 時只印「頁碼 / 總頁數」。第 1 頁沒有頁尾，封面印到紙邊。
 - 第 1 頁放封面、目錄與摘要並以分頁結束，各節從第 2 頁開始；節與節在頁中接續，不另起新頁。節標題與其後第一段同頁。第 1 頁放不下時，溢到第 2 頁的部分會多縮排，請縮短摘要。
 - 圖、表、引言、摘要、清單、流程、比較與追蹤事項表整塊不切：剩餘空間放不下就整塊移到下一頁，上一頁留白。排元件順序時把長的清單或表放在段落之後、不要接在另一個整塊元件後面，或拆成兩個較短的元件。

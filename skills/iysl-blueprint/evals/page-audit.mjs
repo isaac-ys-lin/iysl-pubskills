@@ -1,10 +1,11 @@
 // Per-page audit of a built deck, read from the .pptx alone so any version can be measured with the same ruler.
-// node evals/page-audit.mjs deck.pptx --tokens design/tokens.json [--story story.json] [--manifest m.json] [--json out.json]
+// node evals/page-audit.mjs deck.pptx [--tokens layer.json] [--story story.json] [--manifest m.json] [--json out.json] [--check]
 // Reports, for every slide: type sizes, off-grid edges, stroke widths, colour use by role, bold on a face that has no bold,
 // rounded corners / shadows / gradients, and whether the reading order survives without colour.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
+import { loadTokens } from '../scripts/tokens.js';
 
 const EMU_PX = 6350, GRID_PX = 4;
 // CJK faces that ship without a bold weight: PowerPoint fakes one by smearing, and the Latin beside it turns truly bold.
@@ -143,12 +144,13 @@ export async function auditDeck(file, tokens, { story, manifest } = {}) {
   return pages;
 }
 
-export function summarize(pages) {
+// sizeBudget: how many type sizes one page may use (tokens.budget.sizesPerPage).
+export function summarize(pages, sizeBudget = 4) {
   const sum = (key) => pages.reduce((n, p) => n + p[key], 0), union = (key) => [...new Set(pages.flatMap((p) => p[key]))];
   const withHierarchy = pages.filter((p) => 'ok' in p.hierarchy);
   return {
     pages: pages.length,
-    sizes: union('sizes').sort((a, b) => b - a), maxSizesPerPage: Math.max(...pages.map((p) => p.sizes.length)), pagesOver4Sizes: pages.filter((p) => p.sizes.length > 4).length,
+    sizes: union('sizes').sort((a, b) => b - a), maxSizesPerPage: Math.max(...pages.map((p) => p.sizes.length)), pagesOverSizes: pages.filter((p) => p.sizes.length > sizeBudget).length,
     strokes: union('strokes').sort((a, b) => a - b),
     edges: sum('edges'), offGrid: sum('offGrid'), pagesOffGrid: pages.filter((p) => p.offGrid).length,
     boldMismatch: sum('boldMismatch'), soft: sum('soft'),
@@ -158,13 +160,39 @@ export function summarize(pages) {
   };
 }
 
+// What a page must pass on a key-plate layer. Returns one line per broken rule, naming the pages.
+export function defects(pages, tokens) {
+  const s = summarize(pages, tokens.budget?.sizesPerPage), out = [];
+  const where = (list) => list.map((p) => p.n ?? p).join('、');
+  const over = pages.filter((p) => p.sizes.length > (tokens.budget?.sizesPerPage ?? 4));
+  if (s.offGrid) out.push(`離格 ${s.offGrid} / ${s.edges} 條邊：第 ${where(pages.filter((p) => p.offGrid))} 頁`);
+  if (over.length) out.push(`字級超過 ${tokens.budget?.sizesPerPage ?? 4} 種：第 ${where(over)} 頁`);
+  if (s.strokes.length > 3) out.push(`線寬 ${s.strokes.join('、')} 超過 3 種`);
+  if (s.soft) out.push(`圓角、陰影或漸層 ${s.soft} 處：第 ${where(pages.filter((p) => p.soft))} 頁`);
+  if (s.boldMismatch) out.push(`中英字重不一致 ${s.boldMismatch} 處：第 ${where(pages.filter((p) => p.boldMismatch))} 頁`);
+  if (s.chromeChromaticPages) out.push(`結構用了彩色 ${s.chromeColors.join('、')}`);
+  if (s.unbound.length || s.unboundNeutral.length) out.push(`沒綁代幣的顏色 ${[...s.unbound, ...s.unboundNeutral].join('、')}`);
+  if (s.hierarchyFail.length) out.push(`去色後層級不成立：第 ${where(s.hierarchyFail)} 頁`);
+  if (s.focusWeak.length) out.push(`焦點不是同組最重：第 ${where(s.focusWeak)} 頁`);
+  return out;
+}
+
+// node evals/page-audit.mjs deck.pptx [--tokens layer.json] [--story story.json] [--manifest m.json] [--json out.json] [--check]
+// The layer and the mode follow BLUEPRINT_TOKENS and BLUEPRINT_MODE like every other script; --check exits 1 on any defect.
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2), flag = (name) => { const i = args.indexOf(name); return i < 0 ? undefined : args[i + 1]; };
-  const deck = args[0], tokensPath = flag('--tokens');
-  if (!deck || !tokensPath) { console.error('用法：node evals/page-audit.mjs deck.pptx --tokens design/tokens.json [--story story.json] [--manifest m.json] [--json out.json]'); process.exit(1); }
+  const deck = args[0];
+  if (!deck || deck.startsWith('--')) { console.error('用法：node evals/page-audit.mjs deck.pptx [--tokens layer.json] [--story story.json] [--manifest m.json] [--json out.json] [--check]'); process.exit(2); }
   const json = (f) => f && JSON.parse(readFileSync(f, 'utf8'));
-  const pages = await auditDeck(deck, json(tokensPath), { story: json(flag('--story')), manifest: json(flag('--manifest')) });
-  const summary = summarize(pages);
+  const tokens = loadTokens(flag('--tokens'));
+  const pages = await auditDeck(deck, tokens, { story: json(flag('--story')), manifest: json(flag('--manifest')) });
+  const summary = summarize(pages, tokens.budget?.sizesPerPage);
   if (flag('--json')) writeFileSync(flag('--json'), `${JSON.stringify({ summary, pages }, null, 1)}\n`);
-  console.log(JSON.stringify(summary, null, 1));
+  if (!args.includes('--check')) console.log(JSON.stringify(summary, null, 1));
+  else {
+    const found = defects(pages, tokens);
+    for (const line of found) console.error(`未過：${line}`);
+    console.log(`${found.length ? '未通過' : '通過'}：${summary.pages} 頁、${summary.edges} 條邊、字級 ${summary.sizes.join('/')}、線寬 ${summary.strokes.join('/')}`);
+    process.exitCode = found.length ? 1 : 0;
+  }
 }

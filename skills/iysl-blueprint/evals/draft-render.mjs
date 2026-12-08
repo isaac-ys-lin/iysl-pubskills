@@ -127,7 +127,8 @@ async function drawPicture(xml, rels, zip) {
   return '';
 }
 
-export async function slideSvgs(file) {
+// plate: 'structure' leaves out pictures and native charts, 'charts' draws only the pictures; evals/ink-plates.mjs measures each apart.
+export async function slideSvgs(file, { plate = 'all' } = {}) {
   const zip = await JSZip.loadAsync(readFileSync(file));
   const size = /<p:sldSz cx="(\d+)" cy="(\d+)"/.exec(await zip.file('ppt/presentation.xml').async('string'));
   const W = size[1] / EMU, H = size[2] / EMU;
@@ -139,7 +140,8 @@ export async function slideSvgs(file) {
     const bg = /<p:bg>[\s\S]*?srgbClr val="([0-9A-Fa-f]{6})"/.exec(xml)?.[1] ?? 'FFFFFF';
     let body = `<rect width="${W}" height="${H}" fill="#${bg}"/>`, native = 0;
     for (const m of xml.matchAll(/<p:(sp|pic|cxnSp|graphicFrame)>[\s\S]*?<\/p:\1>/g)) {
-      if (m[1] === 'pic') body += await drawPicture(m[0], rels, zip);
+      if (m[1] === 'pic') { if (plate !== 'structure') body += await drawPicture(m[0], rels, zip); }
+      else if (plate === 'charts') continue;
       else if (m[1] === 'graphicFrame') { const f = frame(m[0]); native++; if (f) body += `<rect x="${n(f.x)}" y="${n(f.y)}" width="${n(f.w)}" height="${n(f.h)}" fill="none" stroke="#C4C4C4" stroke-dasharray="8 8"/>`; }
       else body += drawShape(m[0]);
     }

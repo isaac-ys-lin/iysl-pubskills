@@ -125,6 +125,25 @@ export function checkDesign(design) {
     minimum(label, measured, limit, advice);
     if (measured >= limit && measured < standard) warnings.push(`${label} ${measured.toFixed(2)} 低於一般門檻 ${standard}：${advice}`);
   };
+  // A layer that states a type scale keeps every size on it (base × ratio^k, within a pixel) and none below its minimum,
+  // in the presentation sizes and in its own read sizes.
+  for (const [where, type] of [['type', design.type], ['read.type', design.read?.type]]) {
+    if (!type?.scale) continue;
+    const { base, ratio } = type.scale;
+    if (!(base > 0) || !(ratio > 1)) { failFormat(`${where}.scale`, type.scale, '{ base > 0, ratio > 1 }', '填入最小字級與相鄰兩階的比例'); continue; }
+    const rungs = new Set();
+    for (const [role, value] of Object.entries(type)) {
+      const px = typeof value === 'number' ? value : value?.px;
+      if (role === 'scale' || typeof px !== 'number') continue;
+      checks += 2;
+      const step = Math.round(Math.log(px / base) / Math.log(ratio));
+      if (Math.abs(px - base * ratio ** step) > 1) failures.push(`${where}.${role} ${px}px 不在字級階梯上（${base} × ${ratio}^k）：改用階梯上最接近的一階。`);
+      else rungs.add(step);
+      if (px < (type.minimum ?? base)) failures.push(`${where}.${role} ${px}px 小於最小字級 ${type.minimum ?? base}px。`);
+    }
+    checks++;
+    if (rungs.size > 6) failures.push(`${where} 用了 ${rungs.size} 階字級（上限 6 階）：合併相近的角色。`);
+  }
   if (c.ladder) {
     // The ladder is the layer's whole neutral vocabulary: named steps, neutral, evenly spaced in OKLab lightness,
     // each one usable under a label. Every role outside the chromatic ones must be a step of it, or paper.
@@ -249,7 +268,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
     warnings.forEach((message) => console.log(`警告：${message}`));
     failures.forEach((message) => console.error(`失敗：${message}`));
-    console.log(`${BRAND} 設計層 ${design.name ?? '未命名'}：${failures.length ? '未通過' : '通過'} ${checks} 項檢查，${failures.length} 項失敗、${warnings.length} 項警告。`);
+    console.log(`${BRAND} 設計層 ${design.name ?? '未命名'}${design.version ? ` v${design.version}` : ''}：${failures.length ? '未通過' : '通過'} ${checks} 項檢查，${failures.length} 項失敗、${warnings.length} 項警告。`);
     process.exitCode = failures.length ? 1 : 0;
   } catch (error) {
     console.error(`${BRAND} 設計層檢查失敗：${error.message}`);

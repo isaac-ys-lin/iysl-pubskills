@@ -1,26 +1,126 @@
 # 圖表選單：先決定要回答的問題
 
-目前有 24 種定量圖、泳道圖與 1 種表格。選單沒有能畫出主張的圖時，用[自畫圖](#自畫圖)。把下列 spec 放進證據頁的 `visual`；版面結構見 [layouts.md](layouts.md)。這些是輸入欄位，`core.prepare()` 產生的 `axis`、`missing`、`warnings`、`text` 等結果不用自己填。範例數字都是虛構示意；製作簡報時以文字稿為準。
+目前有 24 種定量圖、6 種概念圖解與 1 種表格。選單沒有能畫出主張的圖時，用[自畫圖](#自畫圖)。把下列 spec 放進證據頁的 `visual`；版面結構見 [layouts.md](layouts.md)。這些是輸入欄位，`core.prepare()` 產生的 `axis`、`missing`、`warnings`、`text` 等結果不用自己填。範例數字都是虛構示意；製作簡報時以文字稿為準。
 
 有足夠且同口徑的資料時，先看讀者是否需要比較差距、看趨勢、理解組成、分布或關係。圖能讓支持結論的證據更容易看懂，就主動選圖。單一關鍵數字用 KPI，精確查值用表格；數字不足或圖無助判斷時，用適合的非圖表版型。
 
-## 概念頁如何選圖
+## 目錄
 
-| 讀者要回答什麼 | 可呈現的原稿證據 | 合適的畫法 |
-| --- | --- | --- |
-| 下一步誰處理？ | 一項已知責任或決議 | 一句話；多筆需查找用行動表 |
-| 步驟依什麼順序進行？哪一步換手？ | 只有先後用 `process`；每一步有負責角色且交接本身是重點時用泳道 | 同一流程可因閱讀問題不同而選不同畫法 |
-| 一個問題分成哪些部分？ | 確立的上下位關係且有多層分支 | 可用議題樹 SVG；同層只有兩項時先用 `columns` 或清單。並列因素請勿畫成因果箭頭 |
-| 如何取捨？ | 可逐項查核的方案條件，或有尺度的兩個座標軸 | 查條件用比較表；原稿有位置和分界依據時才用 `matrix` |
-| 差了多少？差額怎麼形成？ | 兩端數值足以比差；每項增減能對回總額才足以說明構成 | 前者用啞鈴或文字，後者用瀑布圖 |
+- [概念圖解](#概念圖解)：沒有數字的結構。[選哪一種](#選哪一種還是不畫)、[共通規則](#圖解的共通規則)、[泳道](#泳道圖-swimlane)、[樹狀](#樹狀圖-tree)、[階段](#階段圖-stages)、[象限](#象限圖-quadrant)、[循環](#循環圖-loop)、[層級](#層級圖-layers)、[標籤容量](#標籤容量)
+- [共通欄位與輸出](#共通欄位與輸出)：`kind`、`digits`、`better`、`palette`、焦點額度、原生與 SVG
+- [哪個最多、差距多大？](#哪個最多差距多大)`rank`、`dumbbell`、`grouped`、`bullet`
+- [隨時間怎麼變、各組是否走同一方向？](#隨時間怎麼變各組是否走同一方向)`line`、`multiples`、`combo`、`slope`
+- [整體由什麼組成、增減從哪裡來？](#整體由什麼組成增減從哪裡來)`share`、`bridge`、`contrib`、`sharetrend`、`waffle`、`mekko`、`pareto`
+- [資料分布如何、集中或分散在哪裡？](#資料分布如何集中或分散在哪裡)`histogram`、`strip`、`box`、`ordered`、`heat`
+- [哪個假設最影響結果？](#哪個假設最影響結果)`tornado`
+- [兩個指標有何關係、該先做哪一項？](#兩個指標有何關係該先做哪一項)`scatter`、`matrix`
+- [流程在哪一步流失？](#流程在哪一步流失)`funnel`
+- [需要逐格查數字或文字？](#需要逐格查數字或文字)`table`
+- [選單沒有能畫出主張的圖？](#選單沒有能畫出主張的圖)自畫圖
+
+## 概念圖解
+
+六種圖解畫的是沒有數字的結構：誰交給誰、什麼包含什麼、哪個階段做什麼、怎麼分類、什麼推動什麼、什麼撐著什麼。原稿沒有數字也能用。它們和圖表一樣用 `kind` 指定，可放在證據頁的 `visual`、`panels` 的格子與報告的 `chart` 元件。
+
+### 選哪一種，還是不畫
+
+先問讀者要從這一頁看出哪一種關係，再看原稿有沒有寫出這個關係。箭頭、歸屬、層級與分類都要能在原稿找到依據；原稿只是並列幾件事，就不要畫成有方向或有上下的圖。
+
+| 圖解 | 讀者要看出的關係 | 原稿要有 | 這些情況改用更簡單的 |
+| --- | --- | --- | --- |
+| `swimlane` 泳道 | 哪一步換誰接手 | 每一步有具名角色，步驟有先後 | 全程同一個角色用 `process`；只是並列分工用責任表（`table`）；只問誰負責一件事，寫一句話 |
+| `tree` 樹狀 | 一個問題拆成哪幾部分，各部分再怎麼拆 | 確立的上下位關係，至少兩層 | 只拆一層用 `columns`；並列因素沒有上下位用 `list`；每項要逐欄查屬性用 `table` |
+| `stages` 階段 | 同幾個面向在每個階段各是什麼 | 3～6 個有先後的階段，每個階段回答同一組問題 | 只有階段名稱與說明用 `process`；兩個階段用 `compare`；有月份用 `steps`；格子多到要查找用 `table` |
+| `quadrant` 象限 | 兩個高低判準交叉出四類，各類怎麼處理 | 兩個判準、四類各有名稱 | 有數值座標用 `matrix`；三類或五類以上用 `columns` 或 `table`；只有一個判準用 `list` |
+| `loop` 循環 | 幾件事一環推一環，最後回到起點 | 3～6 個環節，最後一環確實推回第一環 | 不回頭的因果用 `flow`；兩件事互相推動，寫一句話 |
+| `layers` 層級 | 什麼建立在什麼之上 | 3～6 層，上層靠下層支撐 | 兩層用 `compare` 或 `list`；層與層沒有支撐關係用 `columns` |
+
+**一張表或一句話說得出同一件事，就用表或那句話。** 圖解的價值在位置和連線帶出的關係；把方塊排成清單、讀者得到的資訊一樣多時，圖解只是讓字變小、多佔一頁。整份簡報也一樣：驗收器在概念頁（含 `flow`、`process`）超過內容頁三分之一且至少 3 頁、或連續 3 頁時會提醒，逐頁問這一頁要讀出的是哪一個關係。
+
+### 圖解的共通規則
+
+- **預算是硬上限。** 超過下表的數量就報錯、不建檔，訊息會說怎麼拆（依交接點、從第二層、合併相鄰階段等）。超過這些數量，一頁就不再是一個想法；硬塞只會讓每個字都變小。
+
+  | 圖解 | 上限 | 太少時 |
+  | --- | --- | --- |
+  | `swimlane` | 至多 5 個角色、8 步 | 少於 2 步或只有 1 個角色報錯，改用 `process` |
+  | `tree` | 至多 3 層、每個節點 2～4 個子項、12 個末端項目 | 只拆一層會提醒改用 `columns` |
+  | `stages` | 3～6 個階段、至多 4 列、20 格有內容 | 2 個階段報錯，改用 `compare`；只有 1 列會提醒改用 `process` |
+  | `quadrant` | 恰好 4 格、每格至多 3 個項目 | 不是 4 格報錯，改用 `columns` 或 `table` |
+  | `loop` | 3～6 個節點；一頁只畫一個循環 | 2 個節點報錯，改寫成一句話 |
+  | `layers` | 3～6 層、每層 1～3 個項目 | 2 層報錯，改用 `compare` 或 `list` |
+
+- **標籤放不下就報錯，不縮字也不截字。** 每個標籤最多 2 行（象限的軸標籤 1 行）。字級是整份一致的階梯，縮字會讓這一頁的層級和別頁對不上，截字會改掉原稿的意思；所以放不下時由作者縮短文字、減少項目或拆頁。各情況放得下多長見[標籤容量](#標籤容量)。
+- **焦點至多 2 處。** 一張圖解標超過 2 處 `focus` 會報錯；標了的地方計入該頁的[焦點額度](#共通欄位與輸出)。沒有標 `focus` 的圖解整張沒有專色。
+- **標籤只能濃縮原稿。** `check.mjs` 會把簡報裡每個標籤對回原稿，找不到對應文字的會警告；補寫的內容要刪掉，或先補進原稿。報告驗收只核對數字，圖解標籤要自己對。
+- **輸出。** PPTX 裡是可編輯的 PowerPoint 文字與圖形，標籤照版面排好的斷行、不自動換行；改了結構由 JSON 重產才會重新排線。`native: false`、獨立 SVG 與 HTML／PDF 用同一份版面畫成 SVG。報告的「查看資料」會用表格重述圖解的結構。
+- **設計層。** 預算寫在設計層的 `budget.diagram`。沒有這一塊的設計層（blue、clay）畫不了樹狀、階段、象限、循環與層級，泳道維持原來的畫法與「超過 6 步或 4 個角色」的提醒。
+- 目前不含桑基圖（Sankey）；非畫不可時用[自畫圖](#自畫圖)。
 
 ### 泳道圖 `swimlane`
 
-每個角色一列，從左到右依原稿步驟排序，跨列箭頭表示下一個動作由另一角色執行。文件、器材實際交給誰，只有原稿明寫時才標在動作上。輸入 `steps: [{owner, label}, …]`，`focus` 可選填要突顯的步驟索引（從 0 起算）。每一步都需要具名角色與動作。角色未知時留在流程敘述；工作只並列分工時用責任表。例外情況另外說明，例如發現器材故障或遺留物品時才轉交場地管理小組。圖太窄放不下標籤，先改用全寬或依交接點拆段。
+每個角色一列，從左到右依原稿步驟排序，跨列箭頭表示下一個動作由另一角色執行。文件、器材實際交給誰，只有原稿明寫時才標在動作上。
 
-[松原共學空間範例](../examples/swimlane.json)中，值班管理員確認交付場地，活動帶領人回報復原狀況，值班管理員確認結案。沿著泳道可以看出回報後由管理員確認；只問「誰確認結案？」時，一句話就夠。標本登錄的[流程原稿](../evals/fixtures/explain-script.md)只寫出作業順序與後續分工，用 `process` 保留兩者的區別。
+- 欄位：`steps: [{owner, label}, …]`（至少 2 步、至少 2 個角色），角色的列序依第一次出現的順序；選用 `focus`（要突顯的步驟索引，從 0 起算）。每一步都需要具名角色與動作。
+- 角色未知時留在流程敘述；工作只並列分工時用責任表。例外情況另外說明，例如發現器材故障或遺留物品時才轉交場地管理小組。圖太窄放不下標籤，先改用全寬（拿掉右欄）或依交接點拆段。
+- 最小範例：`{"kind":"swimlane","steps":[{"owner":"管理員","label":"交付場地"},{"owner":"帶領人","label":"回報復原"}]}`。完整檔：[examples/swimlane.json](../examples/swimlane.json)。
 
-PPTX 的步驟、角色和線條為可編輯原生物件；改變流程結構後由 JSON 重產可重新排線。`native: false`、獨立 SVG 與 HTML/PDF 沿用相同圖形配置。選圖依據參考 [diagram-design 的泳道規格](https://github.com/cathrynlavery/diagram-design/blob/main/skills/diagram-design/references/type-swimlane.md)。
+[松原共學空間範例](../examples/swimlane.json)中，值班管理員確認交付場地，活動帶領人回報復原狀況，值班管理員確認結案。沿著泳道可以看出回報後由管理員確認；只問「誰確認結案？」時，一句話就夠。標本登錄的[流程原稿](../evals/fixtures/explain-script.md)只寫出作業順序與後續分工，用 `process` 保留兩者的區別。選圖依據參考 [diagram-design 的泳道規格](https://github.com/cathrynlavery/diagram-design/blob/main/skills/diagram-design/references/type-swimlane.md)。
+
+### 樹狀圖 `tree`
+
+問題在左，往右逐層拆開；每個末端項目佔一列，上層對齊它的子項中間。
+
+- 欄位：`root: {label, children: [{label, focus?, children?}, …]}`。每個節點是 `{label, focus?: true, children?}`；有子項的節點要有 2～4 個，只有一個就併回上一層。
+- 常見錯誤：把並列的原因畫成上下位；為了湊滿一層補寫原稿沒有的子項；同一層混用不同的拆法（有的按原因、有的按部門）。
+- 最小範例：`{"kind":"tree","root":{"label":"為什麼空場","children":[{"label":"不知道可以借","children":[{"label":"官網沒有場地頁"},{"label":"貼文只談活動"}]},{"label":"想借借不成","focus":true,"children":[{"label":"只開放整天"},{"label":"押金要付現"}]}]}}`。完整檔：[examples/tree.json](../examples/tree.json)。
+
+### 階段圖 `stages`
+
+階段由左到右，每一列是對每個階段都問一次的同一個面向；表頭下的箭頭是唯一的方向提示。
+
+- 欄位：`stages: [階段名稱, …]`（3～6 個）、`rows: [{label, cells: [文字, …]}]`（1～4 列，每列的 `cells` 和階段一樣多，沒有內容的格子填空字串 `""`）；選用 `focus`（階段索引，從 0 起算），該欄加淡底與專色頂線，欄名粗體、內文改用墨色。
+- 常見錯誤：各列問的不是同一件事；每個階段寫的內容都一樣（這一列可以刪）；把沒有先後的類別當成階段。
+- 最小範例：`{"kind":"stages","stages":["試辦","站穩","擴點"],"rows":[{"label":"目標","cells":["驗證有人付費","平日過半","複製到第二點"]},{"label":"人力","cells":["創辦人兼任","一位專職","每點一位"]}],"focus":1}`。完整檔：[examples/stages.json](../examples/stages.json)。
+
+### 象限圖 `quadrant`
+
+兩個判準各分高低，交叉成四格；每格一個名稱，底下列出屬於這一格的項目。項目沒有座標，只有歸類。
+
+- 欄位：`x: {label, low, high}`、`y: {label, low, high}`（軸名與高低兩端的文字，各限一行）、`cells: [{x: "low"|"high", y: "low"|"high", label, items?: [文字, …], focus?: true}]`（恰好 4 格，四種組合各一格，每格至多 3 個項目）。
+- 常見錯誤：原稿沒有說明分界依據就把項目分到四格；兩個判準其實高度相關，項目都擠在對角線上；每個項目有數值卻不用 `matrix`。
+- 最小範例：`{"kind":"quadrant","x":{"label":"改裝成本","low":"低","high":"高"},"y":{"label":"預期使用率","low":"低","high":"高"},"cells":[{"x":"low","y":"high","label":"先做","items":["開放兩小時時段"],"focus":true},{"x":"high","y":"high","label":"排進明年"},{"x":"low","y":"low","label":"有空再做"},{"x":"high","y":"low","label":"不做"}]}`。完整檔：[examples/quadrant.json](../examples/quadrant.json)。
+
+### 循環圖 `loop`
+
+上排由左到右、下排由右回到左，最後一個節點的箭頭回到第一個；所有箭頭都是水平或垂直。
+
+- 欄位：`nodes: [{label, focus?: true}, …]`（3～6 個，依推動順序）；選用 `center`（循環的名稱，寫在中間）。
+- 常見錯誤：最後一環其實沒有推回第一環（那是 `flow`）；把兩個獨立的循環畫在同一張；節點寫成名詞而看不出誰推動誰，標籤宜寫成「什麼變多／變好」。
+- 最小範例：`{"kind":"loop","nodes":[{"label":"更多團體來借"},{"label":"平日時段填滿"},{"label":"請得起專職管理員","focus":true},{"label":"交接更可靠"}],"center":"口碑循環"}`。完整檔：[examples/loop.json](../examples/loop.json)。
+
+### 層級圖 `layers`
+
+第一層畫在最上面，往下一層撐一層；每層的組成並排在同一列。
+
+- 欄位：`layers: [{label, items: [文字, …], focus?: true}, …]`（3～6 層，每層 1～3 個項目，由上而下填）。標了 `focus` 的層，層名改用專色粗體。
+- 常見錯誤：層與層只是分類、沒有誰撐著誰；上下順序和原稿的依賴方向相反；某一層沒有內容卻硬留（併入相鄰的層）。
+- 最小範例：`{"kind":"layers","layers":[{"label":"使用者看到的","items":["預約頁","付款"]},{"label":"管理員做的","items":["排班","報修"],"focus":true},{"label":"背後撐著的","items":["租約","保險"]}]}`。完整檔：[examples/layers.json](../examples/layers.json)。
+
+### 標籤容量
+
+每種圖解填到預算上限時，每個標籤最長可以放幾個字。格式是「中文字數／英文單字數」；0 表示在那個位置連最短的英文單字都放不下（八步泳道在閱讀版與報告欄寬就是如此）。項目比上限少時放得下更長的標籤，建檔會告訴你放不放得下。
+
+| 圖解（填到上限） | 證據頁有右欄 1144 px | 證據頁無右欄 1720 px | 閱讀版 1000 px | 報告正文欄 |
+| --- | --- | --- | --- | --- |
+| `swimlane`（8 步） | 6／1 | 12／2 | 6／0 | 4／0 |
+| `tree`（12 個末端） | 13／3 | 21／5 | 14／3 | 22／4 |
+| `stages`（5 階段 × 4 列） | 14／2 | 24／6 | 16／3 | 12／2 |
+| `quadrant`（4 格 × 3 項） | 19／4 | 31／7 | 20／4 | 30／6 |
+| `loop`（6 個節點） | 24／6 | 26／6 | 24／6 | 20／4 |
+| `layers`（6 層 × 3 項） | 26／6 | 42／12 | 28／6 | 22／4 |
+
+`panels` 的格子比有右欄的證據頁更窄，容量更小；圖解是該頁主角時放在證據頁，並考慮拿掉右欄。
 
 ## 共通欄位與輸出
 
@@ -29,9 +129,11 @@ PPTX 的步驟、角色和線條為可編輯原生物件；改變流程結構後
 - `better`：`higher` 或 `lower`，預設 `higher`；控制支援增減的圖表之增減標籤色，不改動正負號。
 - `unit`、`period`、`source`：獨立 SVG 的來源列。放進簡報後，每頁來源列改讀頁面的 `sources`，請另填 `sources.source`、`sources.unit`、`sources.period`。
 - 數值用 JSON 數字，缺值用 `null`，0 照常保留。缺值會自動列入證據頁來源列；表格會在原格寫「未提供」，其他圖種依圖種留白、斷線或略去。若缺值本身是論證重點，改用能在原格標示的數字、比較或表格版型。文字稿沒有可畫數字時，選非圖表版型。
-- 原生：`rank`、`line`、`slope`、`share`、`scatter`、`grouped`、`sharetrend`、`ordered` 是 PowerPoint 圖表，`table` 是 PowerPoint 表格。泳道使用原生文字和圖形，其餘為 SVG（附 PNG 後備）。原生圖可加 `native: false` 改用 SVG；散佈圖有 `refs`，或極小非零值會顯示成 0 時，也會自動改用 SVG 並提示。
+- 原生：`rank`、`line`、`slope`、`share`、`scatter`、`grouped`、`sharetrend`、`ordered` 是 PowerPoint 圖表，`table` 是 PowerPoint 表格。六種概念圖解使用原生文字和圖形，其餘為 SVG（附 PNG 後備）。原生圖可加 `native: false` 改用 SVG；散佈圖有 `refs`，或極小非零值會顯示成 0 時，也會自動改用 SVG 並提示。
 - 一張圖只有一個數值軸；`combo` 是上下對齊的兩張圖，各有自己的數值軸與單位，沒有雙軸圖。
-- 當圖表需要區分類別時，使用類別色並加上圖例或直接標示。同名類別在整份文件盡量同色：文件中先出現的前 N 類固定色位（N 取 `categoryRules.maxCategorical` 與 `categorical` 長度的較小值，預設四色）；之後出現的類別借用該圖沒用到的顏色，所以同一色在不同圖可能代表不同類別，各圖圖例要清楚，產生器會提醒。單張圖的類別超過 N 時，排名較後的類別才併為「其他」（`share`、`sharetrend`、`waffle`、`mekko`）或改用灰色（無 `focus` 的多系列 `line`、`grouped`、`contrib`）；這通常代表該合併類別、分圖或改用 `focus`。
+- **焦點額度**：預設層的專色一頁最多用 2 處，逐頁計算。圖表裡每個標了 `focus` 的標記算一處（`matrix` 的優先象限算一處），和同頁的建議方案、焦點欄、結論數字等合計。超過時建檔會警告，`check.mjs` 不通過。所以 `focus` 只留給標題點名的一兩個對象；名稱陣列給到三個以上通常代表該換一種圖，或把重點寫進標題。有些圖沒填 `focus` 也會自己強調一處（`histogram` 的最高組、`funnel` 轉換率最低的步驟、單一系列 `line` 的線尾標籤），同樣計入。同時強調好幾個標記的圖（`pareto` 的關鍵少數、`tornado` 的高情境）自動改用墨色，不佔額度。
+- `palette`：`"ink"`（預設）或 `"hue"`。預設層分辨類別靠灰階四階（墨、炭、石墨、銀）加直接標籤或圖例，印成黑白也分得出來；灰階加標籤仍不夠、非靠色相不可時，才在那一張圖加 `"palette": "hue"` 改用設計層的四個類別色相。只影響用類別色的圖：`share`、`sharetrend`、`waffle`、`mekko`、`contrib`、`seriesRole: "categorical"` 的 `grouped`、沒有 `focus` 的多系列 `line`。blue／clay 沒有灰階類別色，一律用色相。
+- 同名類別在整份文件盡量同色：文件中先出現的前 N 類固定色位（N 取 `categoryRules.maxCategorical` 與該調色盤長度的較小值，預設 4）；之後出現的類別借用該圖沒用到的顏色，所以同一色在不同圖可能代表不同類別，各圖圖例要清楚，產生器會提醒。單張圖的類別超過 N 時，排名較後的類別才併為「其他」（`share`、`sharetrend`、`waffle`、`mekko`）或改用「其他」的淺灰（無 `focus` 的多系列 `line`、`grouped`、`contrib`）；這通常代表該合併類別、分圖或改用 `focus`。
 
 獨立圖表預覽指令（從 skill 根目錄執行）：
 
@@ -49,7 +151,7 @@ node scripts/png.js out/rank.svg out/rank.png
 
 用於同一指標的類別高低比較；預設由大到小排序，適合找出首要對象。
 
-- 欄位：`rows: [{label, value}]`；選用 `focus`（一個類別名稱或名稱陣列，如 `["甲", "乙"]`）、`sort: false`（保留輸入順序）。主張點名多個渠道時一起強調。`value` 可為數字或 `null`；缺值的整列不畫，列名只列入來源缺值說明，SVG 與原生圖相同。
+- 欄位：`rows: [{label, value}]`；選用 `focus`（一個類別名稱或名稱陣列，如 `["甲", "乙"]`）、`sort: false`（保留輸入順序）。主張點名兩個渠道時一起強調；三個以上會超過該頁的焦點額度，改寫標題或換圖。`value` 可為數字或 `null`；缺值的整列不畫，列名只列入來源缺值說明，SVG 與原生圖相同。
 - 輸出：原生圖表。
 - 常見錯誤：拿不同單位的數字排名；`focus` 拼字與 `label` 不一致；把缺值補成 0。負值可畫，長條仍以 0 為基準。
 - 最小範例：`{"kind":"rank","rows":[{"label":"甲","value":12},{"label":"乙","value":8}],"focus":"甲"}`。完整檔：[examples/rank.json](../examples/rank.json)。
@@ -67,7 +169,7 @@ node scripts/png.js out/rank.svg out/rank.png
 
 用於比較各項目在不同期間或情境的大小；每組並排，適合看同一項目的差距。
 
-- 欄位：`x: [項目, ...]`、`series: [{name, values: [...]}]`（2～4 個系列，每組數值長度等於 `x`）；選用 `seriesRole: "ordered" | "categorical"`，預設 `ordered`。有先後的期間用 ordered 深淺，互斥情境用 categorical 類別色。缺值用 `null`，0 是實測值。
+- 欄位：`x: [項目, ...]`、`series: [{name, values: [...]}]`（2～4 個系列，每組數值長度等於 `x`）；選用 `seriesRole: "ordered" | "categorical"`，預設 `ordered`。有先後的期間用 ordered 深淺，互斥情境用 categorical：預設層取灰階四階，加 `"palette": "hue"` 才用色相。缺值用 `null`，0 是實測值。
 - 輸出：原生群組長條；可設 `native: false` 用 SVG。
 - 常見錯誤：將不同單位放在同一數值軸；把情境當成先後期間；把缺值補 0。系列超過四個時應分頁或換圖。
 - 最小範例：`{"kind":"grouped","x":["甲","乙"],"series":[{"name":"前期","values":[8,10]},{"name":"本期","values":[12,9]}]}`。完整檔：[examples/grouped.json](../examples/grouped.json)。
@@ -96,7 +198,7 @@ node scripts/png.js out/rank.svg out/rank.png
 
 用於多個對象各自的走勢比較；所有小圖共用縱軸，避免各自放大造成錯覺。
 
-- 欄位：`x`、`series` 與 `line` 相同；各格都使用重點色，`focus` 不生效。`null` 保留類別位置並斷線；整條皆缺值仍保留該小圖的格位、系列名與座標格線，不畫資料線或末值。
+- 欄位：`x`、`series` 與 `line` 相同；各格都用同一個標記色（預設層是石墨灰），`focus` 不生效。`null` 保留類別位置並斷線；整條皆缺值仍保留該小圖的格位、系列名與座標格線，不畫資料線或末值。
 - 輸出：SVG。
 - 常見錯誤：各系列時間點不同；格數過多。超過六格會警告，應看圖決定分頁或精簡。
 - 最小範例：`{"kind":"multiples","x":["上期","本期"],"series":[{"name":"甲","values":[8,12]},{"name":"乙","values":[10,9]}]}`。完整檔：[examples/multiples.json](../examples/multiples.json)。
@@ -114,7 +216,7 @@ node scripts/png.js out/rank.svg out/rank.png
 
 用於恰好兩期的變化方向與相對位置；中間過程不在這張圖的主張範圍。
 
-- 欄位：`periods: [舊期名稱, 新期名稱]`（恰好兩個）、`rows: [{label, values: [舊值, 新值]}]`；選用 `digits`、`better`。值可為 `null`；缺一端只畫有效端點與數值、不連線，兩期皆缺值則略去整列，SVG 與原生圖相同。列名標在前期端點；前期缺值時，圖內不顯示列名，可由來源缺值說明核對。SVG 差額也僅在兩端皆有值時顯示。
+- 欄位：`periods: [舊期名稱, 新期名稱]`（恰好兩個）、`rows: [{label, values: [舊值, 新值]}]`；選用 `focus`（一個列名，`"focus": "河東區"`）、`digits`、`better`。標題點名某一條線時用 `focus`：那條線加粗並用專色，列名同色粗體，其餘維持灰線；名稱不在資料裡會警告。blue／clay 不讀這個欄位。值可為 `null`；缺一端只畫有效端點與數值、不連線，兩期皆缺值則略去整列，SVG 與原生圖相同。列名標在前期端點；前期缺值時，圖內不顯示列名，可由來源缺值說明核對。SVG 差額也僅在兩端皆有值時顯示。
 - 輸出：原生圖表；原生版本標兩端值，省略 SVG 版本的差額文字。
 - 常見錯誤：用兩端數字推論中間穩定成長；項目太多導致交叉與標籤重疊；把 `periods` 寫成共通欄位 `period`。
 - 最小範例：`{"kind":"slope","periods":["上期","本期"],"rows":[{"label":"甲","values":[8,12]},{"label":"乙","values":[10,9]}]}`。完整檔：[examples/slope.json](../examples/slope.json)。
@@ -127,7 +229,7 @@ node scripts/png.js out/rank.svg out/rank.png
 
 - 欄位：`categories: [類別名稱, ...]`、`rows: [{label, values: [...]}]`；每列長度與 `categories` 相同，數字非負，允許 `null`。任一類別缺值就略去整列，避免把剩餘類別誤算成完整的 100%；SVG 與原生圖相同。
 - 輸出：原生圖表；原生「其他」為灰色實底，SVG 為斜線。
-- 常見錯誤：用比例長條推論總量；某類缺值時仍把其餘類當成 100%。有缺值的整列會略去並列明來源缺口；全 0 的列留空並警告。類別超過設計層的可用色數會合併，不能靠新增顏色保留所有類別。
+- 常見錯誤：用比例長條推論總量；某類缺值時仍把其餘類當成 100%。有缺值的整列會略去並列明來源缺口；全 0 的列留空並警告。類別超過 4 類會合併，不能靠新增顏色保留所有類別；預設以灰階四階加段內標籤分辨，需要色相時加 `"palette": "hue"`。
 - 最小範例：`{"kind":"share","categories":["甲","乙"],"rows":[{"label":"本期","values":[30,70]}]}`。完整檔：[examples/share.json](../examples/share.json)。
 
 ### 瀑布 `bridge`
@@ -179,7 +281,7 @@ node scripts/png.js out/rank.svg out/rank.png
 
 用於檢查少數原因是否占大多數；長條按件數由大到小，累積占比寫在各長條上方。
 
-- 欄位：`rows: [{label, value}]`；選用 `threshold`（大於 0 且不超過 1，預設 `0.8`）。累積跨過門檻的位置畫垂直參考線；到達門檻的原因用 focus，其餘用 gray。全圖只有件數一個數值軸。
+- 欄位：`rows: [{label, value}]`；選用 `threshold`（大於 0 且不超過 1，預設 `0.8`）。累積跨過門檻的位置畫垂直參考線；到達門檻的原因（關鍵少數）用墨色，其餘用灰。關鍵少數通常不只一條，所以不用專色，也不佔焦點額度；blue／clay 仍用焦點色。全圖只有件數一個數值軸。
 - 輸出：SVG；上方累積標註與門檻線不以原生圖簡化。
 - 常見錯誤：將累積百分比當第二數值軸；未依件數排序就套用門檻；把負值當原因件數。缺值用 `null`，不等於 0。
 - 最小範例：`{"kind":"pareto","rows":[{"label":"甲","value":40},{"label":"乙","value":25},{"label":"丙","value":15}],"threshold":0.8}`。完整檔：[examples/pareto.json](../examples/pareto.json)。
@@ -229,7 +331,7 @@ node scripts/png.js out/rank.svg out/rank.png
 
 - 欄位：`rowLabels`、`colLabels`、`values`（列數 × 欄數的長方形陣列）；選用 `legendUnit`、`digits`。有效值須非負，缺值用 `null`；該格保留空白，不畫色塊或數字，列名與欄名仍保留，整列皆缺值也不刪列。
 - 輸出：SVG。
-- 常見錯誤：列欄轉置；填負值；將空值塗成最低階。色階從 0 到最大值等寬分箱，階數取 `heatmap.steps` 與 `ordered` 長度的較小值（預設五階），不能把它解讀為分位數或跨圖固定門檻。
+- 常見錯誤：列欄轉置；填負值；將空值塗成最低階。色階從 0 到最大值等寬分箱，階數取 `heatmap.steps` 與 `ordered` 長度的較小值（預設五階，由淺灰到墨），不能把它解讀為分位數或跨圖固定門檻。
 - 最小範例：`{"kind":"heat","rowLabels":["甲","乙"],"colLabels":["早","晚"],"values":[[2,5],[0,null]]}`。完整檔：[examples/heat.json](../examples/heat.json)。
 
 ## 哪個假設最影響結果？
@@ -238,7 +340,7 @@ node scripts/png.js out/rank.svg out/rank.png
 
 用於比較各項假設的低、高情境對同一結果的影響；依影響範圍由大到小排列。
 
-- 欄位：`baseline: 基準結果`、`rows: [{label, low, high}]`；選用 `better: "higher" | "lower"`，預設 `higher`。每列以基準中線為參照，向兩側畫低、高情境結果，顏色依好壞職務。
+- 欄位：`baseline: 基準結果`、`rows: [{label, low, high}]`；選用 `better: "higher" | "lower"`。每列以基準中線為參照，向兩側畫低、高情境結果。沒填 `better` 時高情境用墨色、低情境用灰，只分兩側、不判好壞；填了才依結果比基準好或差上綠、紅。
 - 輸出：SVG。
 - 常見錯誤：把 `low`、`high` 當成假設本身的數值，而非假設改變後的**結果**；不固定其他假設；低與高使用不同結果單位。缺值用 `null`，不要把未試算情境當作 0。
 - 最小範例：`{"kind":"tornado","baseline":100,"rows":[{"label":"需求量","low":80,"high":130},{"label":"售價","low":90,"high":120}],"better":"higher"}`。完整檔：[examples/tornado.json](../examples/tornado.json)。
@@ -295,7 +397,9 @@ node scripts/png.js out/rank.svg out/rank.png
 
 - 簡報：`evidence` 頁或 `panels` 格填 `"visual": {"figure": "檔名.svg"}`，路徑相對於 `story.json`；右側結論欄、來源列照常使用。位置與尺寸見[版型說明](layouts.md#版型與各自的主張)。
 - 報告：元件 `{"type": "figure", "title": "圖上方標題", "figure": "檔名.svg", "source": "來源"}`，路徑相對於 `report.json`；選用 `note`、`wide`。與圖表共用「圖 N」編號，沒有「查看資料」。
-- SVG 寫法：只有一個 `<svg>` 且有 `viewBox`；文字用 `<text>`，樣式寫在元素屬性上（`fill`、`stroke`、`font-size`），顏色取設計層 `design/tokens.json` 的 `color`。不能含 `<style>`、`<script>`、`<image>`、`<foreignObject>`、巢狀 `<svg>`，建檔時會指出。`id`（箭頭、漸層）加上圖名前綴，同一份報告的圖才不會互相影響。
+- SVG 寫法：只有一個 `<svg>` 且有 `viewBox`；文字用 `<text>`，樣式寫在元素屬性上（`fill`、`stroke`、`font-size`）。不能含 `<style>`、`<script>`、`<image>`、`<foreignObject>`、巢狀 `<svg>`，建檔時會指出。`id`（如箭頭）加上圖名前綴，同一份報告的圖才不會互相影響。
+- 顏色與效果：顏色只取設計層 `design/tokens.json` 的 `color`（灰階六階、紙白、專色等；另接受 `none`、`currentColor`、`transparent` 與等於紙白的 `white`。`black` 不在色票裡，墨色請寫 `#1A1A1A`）。預設層上，用了色票外的顏色（色碼、`rgb()` 或顏色名稱）、漸層（`<linearGradient>`／`<radialGradient>`）、陰影或濾鏡（`<filter>`、`drop-shadow`）會讓建檔**失敗**，訊息列出是哪些顏色：一張貼進來的圖不該替整份簡報帶進第二套配色。線寬與字級也照設計層（線 1／2／4 px、字從 24 px 起的階梯），逐頁稽核會把圖裡的線寬與字級和整頁一起算；專色一樣只留給一兩處。
+- 保留原圖配色：圖本身的顏色就是內容（例如引用別人的示意圖、品牌標誌、地圖圖例）時，在簡報的 `visual` 加 `"palette": "source"`（`{"figure": "檔名.svg", "palette": "source"}`），報告則加在 `figure` 元件上；這樣不檢查顏色、漸層與陰影。`palette` 只能填 `"source"`。逐頁稽核（`evals/page-audit.mjs --check`）仍會把這些顏色列為沒綁設計層的顏色，交付時說明是刻意保留。有 `color.mark` 但沒有灰階的自訂層只警告、不擋建檔；blue／clay 不檢查。
 - 驗收：`check.mjs` 與 `check-report.mjs` 讀 SVG 內所有文字（含 `<title>`、`<desc>`），圖上的阿拉伯數字和其他畫面文字一樣，要在原稿找得到，或是同頁（報告為同節）算式的結果。原稿沒有數字時也能放自畫圖。字不要轉成外框，否則讀不到。
 - 輸出：SVG，簡報內附 PNG 後備；不是 PowerPoint 原生可編輯圖表，要改就改 SVG 檔後重產。交付時列在 SVG 一類，並提醒這是選單外的自畫圖。
-- 最小範例：`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1144 400"><rect x="20" y="120" width="320" height="160" fill="none" stroke="#7F7F7F" stroke-width="3"/><text x="180" y="210" text-anchor="middle" font-size="28">收件</text></svg>`。
+- 最小範例：`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1144 400"><rect x="20" y="120" width="320" height="160" fill="none" stroke="#959595" stroke-width="2"/><text x="180" y="208" text-anchor="middle" font-size="24" fill="#1A1A1A">收件</text></svg>`。

@@ -6,11 +6,12 @@
 
 ## 可以做什麼
 
-- **PowerPoint 簡報**：可重用的版型、來源列與講稿；8 類原生圖表可在 PowerPoint 編輯數據，其餘圖種以 SVG 搭配 PNG 後備呈現。
+- **PowerPoint 簡報**：可重用的版型、來源列與講稿；8 類原生圖表可在 PowerPoint 編輯數據，概念圖解畫成可編輯的圖形與文字，其餘圖種以 SVG 搭配 PNG 後備呈現。
 - **閱讀型簡報**：會前寄出、沒有人講解時，在 `story.json` 填 `"mode": "read"`，改用較小字級、雙格與註腳，要說的話寫在頁面上。
 - **HTML 報告與 PDF**：從 `report.json` 產生可閱讀、轉寄的 HTML，再用 Chrome、Edge 等瀏覽器印成 A4／Letter PDF 並逐頁檢查。
-- **SVG／PNG 圖表**：24 種定量圖、跨角色泳道圖與 1 種表格，包含長條、折線、瀑布、散佈、熱圖等。
+- **SVG／PNG 圖表**：24 種定量圖、6 種概念圖解與 1 種表格。定量圖包含長條、折線、瀑布、散佈、熱圖等；概念圖解畫沒有數字的結構：泳道、樹狀、階段、象限、循環與層級。
 - **既有檔案改版**：在副本上替既有 PowerPoint、Word、Excel、HTML 的指定圖表或圖片換樣式；實際修改由 agent 依來源檔執行，並非一鍵轉換所有 Office 格式。
+- **黑白加一個專色的預設外觀**：層級靠字級、留白與六階灰，專色一頁最多 2 處，印成黑白也讀得出重點；另附 blue、clay 兩套配色。
 - **自訂外觀**：調整色彩、字型與版面設定，保留數據與意義。
 
 ## 安裝 skill
@@ -45,12 +46,13 @@ npm ci
 node -e "require('node:fs').mkdirSync('out', {recursive:true})"
 node evals/check.mjs examples/story.json evals/fixtures/example-script.md
 node scripts/pptx.js examples/story.json out/deck.pptx
+node evals/page-audit.mjs out/deck.pptx --story examples/story.json --check
 node scripts/svg.js examples/rank.json out/rank.svg
 node scripts/png.js out/rank.svg out/rank.png
 node scripts/report.js examples/report.json out/report.html
 ```
 
-開啟 `out/deck.pptx` 查看簡報；以瀏覽器開啟 `out/report.html` 查看完整 HTML 報告。閱讀型簡報範例見 `examples/story-read.json`。範例及驗收稿為虛構示意資料，不代表真實公司或機構。
+`page-audit.mjs` 逐頁核對建好的簡報有沒有守住格線、字級、線寬與用色，通過時印一行「通過：…」。開啟 `out/deck.pptx` 查看簡報；以瀏覽器開啟 `out/report.html` 查看完整 HTML 報告。閱讀型簡報範例見 `examples/story-read.json`。範例及驗收稿為虛構示意資料，不代表真實公司或機構。
 
 ## 預覽與限制
 
@@ -75,7 +77,7 @@ node scripts/pdf.js out/report.html out/print
 
 需要 Chrome、Edge、Chromium 或 Brave（可用 `BLUEPRINT_CHROME` 指定執行檔），以及 Poppler 的 `pdftoppm`、`pdftotext` 與 FFmpeg。
 
-字型不隨 repo 或 PPTX 附送。預設一般文字使用微軟正黑體，展示標題使用 Cambria／PMingLiU；不同電腦可能採替代字型，造成換行差異。自動驗證通過不代表版面、來源真偽與完整語意都已驗收。原生圖表改值後，也不會自動改寫頁面結論或重選重點；詳見[編輯限制](docs/design-diff.md)。中文數詞與日期區間不自動核對；數字檢查只確認畫面數字出自原稿，不確認原稿本身正確。
+字型不隨 repo 或 PPTX 附送。預設一般文字使用微軟正黑體，封面與章節標題使用 Cambria／PMingLiU；不同電腦可能採替代字型，造成換行差異。自動驗證通過不代表版面、來源真偽與完整語意都已驗收。原生圖表改值後，也不會自動改寫頁面結論或重選重點；詳見[編輯限制](docs/design-diff.md)。中文數詞與日期區間不自動核對；數字檢查只確認畫面數字出自原稿，不確認原稿本身正確。
 
 ## 文件
 
@@ -86,9 +88,9 @@ node scripts/pdf.js out/report.html out/print
 | [圖表選單](references/charts.md) | 圖種選擇與 JSON 欄位 |
 | [HTML 報告](references/report.md) | 報告製作與列印 |
 | [既有檔案](references/formats.md) | Office／HTML 修改範圍與保留原則 |
-| [設計設定](design/README.md) | 預設墨色、可選配色與全交付字級索引 |
+| [設計設定](design/README.md) | 預設的黑版加專色、可選配色與全交付字級索引 |
 | [自訂方法](docs/make-it-yours.md) | 改配色、字型、版型與流程 |
-| [驗收說明](evals/README.md) | 自動檢查的能力與限制 |
+| [驗收說明](evals/README.md) | 原稿數字核對、逐頁稽核與改設計時的驗收工具 |
 
 ## 驗證
 

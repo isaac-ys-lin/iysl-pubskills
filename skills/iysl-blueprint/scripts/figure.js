@@ -55,7 +55,7 @@ export function cleanFigure(source, path = 'figure') {
 // A key-plate layer refuses these (figurePaletteCheck); a figure that must keep its source colors says "palette": "source".
 const PAINT = 'fill|stroke|stop-color|flood-color|color';
 const KEYWORDS = new Set(['none', 'currentcolor', 'transparent', 'inherit', 'context-fill', 'context-stroke']);
-const NAMED = { white: '#ffffff', black: '#000000' };
+const NAMED = { white: [255, 255, 255], black: [0, 0, 0] };
 export function figurePaletteWarnings(svg, design) {
   if (!design.color.mark) return [];
   const allowed = new Set(Object.values(design.color).flat().flatMap((v) => (v && typeof v === 'object' ? Object.values(v) : [v])).map((v) => String(v).toLowerCase()));
@@ -67,7 +67,7 @@ export function figurePaletteWarnings(svg, design) {
     const rgb = color.match(/^rgba?\(\s*([\d.]+%?)[\s,]+([\d.]+%?)[\s,]+([\d.]+%?)/);
     if (rgb) color = hex(...rgb.slice(1).map((v) => (v.endsWith('%') ? parseFloat(v) * 2.55 : parseFloat(v))));
     else if (/^#[a-f\d]{3}$/.test(color)) color = '#' + [...color.slice(1)].map((c) => c + c).join('');
-    else color = NAMED[color] ?? color;
+    else if (NAMED[color]) color = hex(...NAMED[color]);
     if (!allowed.has(color)) unknown.add(color);
   }
   const out = unknown.size ? [`自畫圖使用色票外的填色或線色 ${[...unknown].join('、')}；核對來源或改用設計層角色色。`] : [];
