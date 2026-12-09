@@ -227,9 +227,19 @@ const lineLabelWidth = (str, bold) => textWidth(str, CHART) * (bold ? 1.08 : 1) 
 const FEWER = '：減少系列、換 focus，或改用其他圖';
 const endLabel = (s) => `${s.name} ${s.texts[s.last]}`;
 
+// PowerPoint's automatic maximum is the first major unit above the data maximum plus 5% of the data range. A line that
+// reaches the model's top tick therefore gets one more tick, often a wider one ("10" above "8"): PowerPoint then moves
+// the whole plot right to fit it, into the room kept for the end labels.
+function automaticTop(m) {
+  const values = m.series.flatMap((s) => s.values).filter((v) => v !== null);
+  const max = Math.max(...values), { hi, step } = m.axis;
+  if (!PLATE || !step || !(max > 0)) return hi;
+  return Math.max(hi, step * Math.ceil((max + (max - Math.min(...values)) * 0.05) / step - 1e-9));
+}
+
 export function lineGeometry(m, area) {
-  const n = m.x.length, { lo, hi } = m.axis;
-  const left = Math.max(...m.axis.ticks.map((t) => textWidth(tickText(m.axis, t), CHART))) + CHART;
+  const n = m.x.length, { lo } = m.axis, hi = automaticTop(m);
+  const left = Math.max(...[...m.axis.ticks, hi].map((t) => textWidth(tickText(m.axis, t), CHART))) + CHART;
   const bottom = CHART * 2;
   const endW = Math.max(0, ...m.series.filter((s) => s.last === n - 1).map((s) => lineLabelWidth(endLabel(s), s.focus)));
   const right = endW ? endW + LINE_LABEL.gap : CHART;

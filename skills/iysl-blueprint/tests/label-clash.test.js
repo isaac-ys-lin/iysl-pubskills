@@ -56,6 +56,20 @@ test('原生折線圖的線尾標籤往右讓開線尾；類別線的標籤用�
   assert.match(focused, /<c:manualLayout><c:x val="0\.\d+"\/>/);
 });
 
+// The real PowerPoint render of "獨處 8.0" drew a "10" tick the model's 0–8 axis did not have, moved the plot right to
+// fit it, and so pulled the end labels back over their lines. PowerPoint's automatic maximum is the first major unit
+// above the data maximum plus 5% of the data range.
+test('折線頂到最高刻度時，版面預留 PowerPoint 會多畫的那一格刻度', () => {
+  const line = (top) => prepare({ kind: 'line', x: ['15 歲', '40 歲', '80 歲'], series: [{ name: '獨處', values: [3.7, 5.2, top] }, { name: '同事', values: [0.2, 2.9, 0.1] }] });
+  const area = { w: 1144, h: 616 };
+  const reaches = line(8), below = line(7);
+  assert.deepEqual([reaches.axis.hi, below.axis.hi], [8, 8]);
+  assert.equal(lineGeometry(below, area).x, textWidth('8', CHART) + CHART);
+  assert.equal(lineGeometry(reaches, area).x, textWidth('10', CHART) + CHART);
+  const y = (m, v) => lineGeometry(m, area).at(2, v)[1];
+  assert.ok(y(reaches, 8) > y(below, 8), '頂到最高刻度的線，線尾在多出的那一格之下');
+});
+
 test('native line chart warns when labels collide with each other or with a line, and not on a clean chart', async () => {
   const { warnings } = await deck([page(tied), page(crossed), page(growth)]);
   assert.equal(warnings.length, 2, warnings.join('\n'));
