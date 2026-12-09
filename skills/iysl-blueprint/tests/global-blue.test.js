@@ -52,7 +52,7 @@ test('工作藍延伸設計層採白底封面、白底墨黑章節與展示字�
 
 test('工作藍延伸色經過圖表、HTML 數表與 PowerPoint 原生輸出', async () => {
   const { color } = loadTokens();
-  assert.deepEqual(color.categorical, ['#1E3A7A', '#04696C', '#4B905B', '#D09FE2']);
+  assert.deepEqual(color.categorical, ['#04696C', '#D09FE2', '#4B905B', '#1E3A7A']);
   assert.deepEqual(color.ordered, ['#C4C4C4', '#959595', '#696969', '#3F3F3F', '#1A1A1A']);
   assert.deepEqual(color.series, ['#1A1A1A', '#3F3F3F', '#696969', '#959595']);
   // 「其他」 takes the next step down, so a folded series still shows on white paper.

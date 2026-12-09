@@ -99,9 +99,9 @@ test('涵蓋簡報分色：結構沒有專色與增減訊號以外的彩色，�
   const { story, manifest } = coverageStory({ svg: true });
   writeFileSync(join(dir, 'svg.json'), JSON.stringify(story));
   writeFileSync(join(dir, 'svg.manifest.json'), JSON.stringify(manifest));
-  // 第一個類別色與專色同色，像素分不出來；量的時候把專色換成不和任何角色撞色相的替身，類別藍就不會被數成焦點。
+  // 最後一個類別色與專色同色，像素分不出來；量的時候把專色換成不和任何角色撞色相的替身，類別藍就不會被數成焦點。
   const layer = work();
-  assert.equal(layer.color.categorical[0], layer.color.focus);
+  assert.equal(layer.color.categorical.at(-1), layer.color.focus);
   layer.color.focus = '#9A7B00';
   writeFileSync(join(dir, 'stand-in.json'), JSON.stringify(layer));
   const made = node(['scripts/pptx.js', join(dir, 'svg.json'), join(dir, 'svg.pptx')], { BLUEPRINT_TOKENS: join(dir, 'stand-in.json') });
