@@ -186,6 +186,15 @@ test('環境變數切換藍色設計層後，實際 build 的投影片底色與�
 });
 
 
+test('blue、clay 的啞鈴圖橫軸仍從 0 起', () => {
+  const code = `
+    import { render } from ${JSON.stringify(moduleUrl('svg'))};
+    const { model } = render({ kind: 'dumbbell', periods: ['前', '後'], rows: [{ label: '甲', values: [244, 272] }, { label: '乙', values: [281, 366] }] });
+    console.log(JSON.stringify(model.axis.lo));`;
+  assert.equal(result(run(code)), 200);
+  for (const file of ['tokens.blue.json', 'tokens.clay.json']) assert.equal(result(run(code, { tokens: `design/${file}` })), 0, file);
+});
+
 test('選用 B′ 與 clay 的章節保留原尺標顏色', () => {
   for (const file of ['tokens.blue.json', 'tokens.clay.json']) {
     const design = readDesign(file);

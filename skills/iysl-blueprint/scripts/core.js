@@ -44,7 +44,8 @@ export function formatValue(v, { digits = 0, suffix = '' } = {}) {
   return `${r < 0 ? MINUS : ''}${group(i)}${f ? `.${f}` : ''}${suffix}`;
 }
 
-// Change label: the sign is literal, the color says better or worse.
+// Change label: the sign is literal, the color says better or worse. better: 'neutral' is a difference that is neither,
+// such as the gap between two groups, and keeps the text color.
 // mode: 'abs' difference, 'pct' percent change, 'pp' difference between two percentages.
 export function delta(prev, curr, { better = 'higher', mode = 'abs', digits = 0, suffix = '' } = {}) {
   if (!isNum(prev) || !isNum(curr)) return null;
@@ -55,7 +56,7 @@ export function delta(prev, curr, { better = 'higher', mode = 'abs', digits = 0,
   const unit = mode === 'pp' ? ` ${tokens.delta.percentOfPercent}` : mode === 'pct' ? '%' : suffix;
   const sign = d > 0 ? tokens.delta.signs.increase : tokens.delta.signs.decrease;
   const good = (d > 0) === (better !== 'lower');
-  return { text: `${sign}${formatValue(Math.abs(d), { digits })}${unit}`, color: good ? C.better : C.worse };
+  return { text: `${sign}${formatValue(Math.abs(d), { digits })}${unit}`, color: better === 'neutral' ? C.text : good ? C.better : C.worse };
 }
 
 // Ticks on 1/2/5 × 10^n steps covering [min, max]. Takes the finest step that keeps at most count + 2 ticks,
@@ -250,6 +251,7 @@ export function prepare(spec, opts = {}) {
     digits: spec.digits ?? 0, better: spec.better ?? tokens.delta.better.default, missing: [], warnings: [],
   };
   need(spec.palette === undefined || ['ink', 'hue'].includes(spec.palette), '圖表的 palette 只能是 ink 或 hue');
+  need(spec.better === undefined || ['higher', 'lower', 'neutral'].includes(spec.better), '圖表的 better 只能是 higher、lower 或 neutral');
   const built = fn(spec, model, opts);
   built.focusSlots = focusSlots(built);
   need(!DIAGRAM_BUDGET?.[spec.kind] || built.focusSlots <= FOCUS_BUDGET, `${spec.kind} 的 focus 標了 ${built.focusSlots} 處，上限 ${FOCUS_BUDGET} 處：只留這張圖要讀者帶走的一兩處。`);
@@ -453,7 +455,10 @@ function pairs(spec, m, { fromZero = false } = {}) {
   if (focus !== undefined && !m.rows.some((r) => r.focus)) m.warnings.push(`focus「${focus}」不在資料裡`);
   const all = m.rows.flatMap((r) => r.values).filter(isNum);
   need(all.length, `${spec.kind} 沒有任何數值`);
-  m.axis = niceTicks(Math.min(fromZero ? 0 : Infinity, ...all), Math.max(...all), 4);
+  // Dots mark positions, not lengths: on a key-plate layer, values that all sit in the upper half of the range drop the
+  // empty stretch from 0, so the gaps the chart is about get the width.
+  const far = PLATE && Math.min(...all) > Math.max(...all) / 2;
+  m.axis = niceTicks(Math.min(fromZero && !far ? 0 : Infinity, ...all), Math.max(...all), 4);
   return m;
 }
 
@@ -937,7 +942,7 @@ KINDS.tornado = (spec, m) => {
       if (r.high === null) m.missing.push(`${r.label}／高情境`);
       return [];
     }
-    const colorOf = (v, role) => spec.better === undefined ? (role === 'high' ? EMPHASIS : C.gray)
+    const colorOf = (v, role) => spec.better === undefined || spec.better === 'neutral' ? (role === 'high' ? EMPHASIS : C.gray)
       : v === m.base ? C.gray : (v > m.base) === (m.better !== 'lower') ? C.better : C.worse;
     return [{ label: r.label, low: r.low, high: r.high, lowText: fmt(m)(r.low), highText: fmt(m)(r.high),
       lowColor: colorOf(r.low, 'low'), highColor: colorOf(r.high, 'high'), impact: Math.abs(r.high - r.low) }];

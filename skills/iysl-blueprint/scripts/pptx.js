@@ -647,7 +647,7 @@ export function validateStory(story) {
         optional(item, ['note'], path);
         if (item.prev !== undefined) check(item.prev === null || isNumber(item.prev), `${path}prev`, '填入有限數字，未提供則填 null 或省略');
         if (item.digits !== undefined) digits(item.digits, `${path}digits`);
-        if (item.better !== undefined) check(['higher', 'lower'].includes(item.better), `${path}better`, '填入 higher 或 lower');
+        if (item.better !== undefined) check(['higher', 'lower', 'neutral'].includes(item.better), `${path}better`, '填入 higher、lower 或 neutral');
         if (item.mode !== undefined) check(['abs', 'pct', 'pp'].includes(item.mode), `${path}mode`, '填入 abs、pct 或 pp');
       });
     } else if (page.type === 'compare') {
@@ -733,7 +733,7 @@ export function validateStory(story) {
         optional(item, ['unit', 'deltaSuffix', 'note'], path);
         if (item.prev !== undefined) check(item.prev === null || isNumber(item.prev), `${path}prev`, '填入有限數字，未提供則填 null 或省略');
         if (item.digits !== undefined) digits(item.digits, `${path}digits`);
-        if (item.better !== undefined) check(['higher', 'lower'].includes(item.better), `${path}better`, '填入 higher 或 lower');
+        if (item.better !== undefined) check(['higher', 'lower', 'neutral'].includes(item.better), `${path}better`, '填入 higher、lower 或 neutral');
         if (item.mode !== undefined) check(['abs', 'pct', 'pp'].includes(item.mode), `${path}mode`, '填入 abs、pct 或 pp');
       });
       objects(v.cards, 'visual.cards');

@@ -433,7 +433,8 @@ DRAW.dumbbell = (m, W, H) => {
   const P = [];
   const labelW = Math.max(...m.rows.map((r) => textWidth(r.label, PX))) + 20;
   const valW = Math.max(...m.rows.flatMap((r) => r.texts.filter(Boolean).map((t) => textWidth(t, PX)))) + 16;
-  const endW = m.xLabel ? textWidth(m.xLabel, PX) + 16 : 0;
+  // The unit sits at the right end of the axis; on a key-plate layer it also clears the half of the last tick label that reaches past the axis.
+  const endW = m.xLabel ? textWidth(m.xLabel, PX) + 16 + (PLATE ? textWidth(tickText(m.axis, m.axis.hi), PX) / 2 : 0) : 0;
   const x0 = labelW + valW, x1 = W - Math.max(endW, valW), y0 = LINE * 1.8, y1 = H - LINE - 16;
   legendDots(m.periods.map((p, i) => [p, m.colors[i]]), x0, LINE * 0.8, P);
   const sx = scale(m.axis.lo, m.axis.hi, x0, x1);

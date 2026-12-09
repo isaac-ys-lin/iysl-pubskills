@@ -139,6 +139,13 @@ test('新圖種的資料列為 null 時提供中文錯誤', () => {
   for (const spec of cases) assert.throws(() => prepare(spec), /[\u4e00-\u9fff]/, spec.kind);
 });
 
+test('tornado：better 寫 neutral 等同不判好壞', () => {
+  const rows = [{ label: '甲', low: 8, high: 12 }];
+  const plain = prepare({ kind: 'tornado', baseline: 10, rows }), neutral = prepare({ kind: 'tornado', baseline: 10, better: 'neutral', rows });
+  assert.deepEqual(neutral.rows.map((r) => [r.lowColor, r.highColor]), plain.rows.map((r) => [r.lowColor, r.highColor]));
+  assert.ok(![C.better, C.worse].includes(neutral.rows[0].highColor));
+});
+
 test('tornado：未指定 better 時用 emphasis／gray', () => {
   const m = prepare({ kind: 'tornado', baseline: 10, rows: [{ label: '甲', low: 8, high: 12 }] });
   assert.equal(m.rows[0].lowColor, C.gray);

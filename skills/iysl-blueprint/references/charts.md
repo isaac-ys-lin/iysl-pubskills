@@ -127,7 +127,7 @@
 
 - `kind`：下列圖種名稱；各圖的資料欄位必填，其他欄位除特別註明外可省略。
 - `digits`：顯示小數位數，預設 `0`；原始資料仍保留精度。
-- `better`：`higher` 或 `lower`，預設 `higher`；控制支援增減的圖表之增減標籤色，不改動正負號。
+- `better`：`higher`、`lower` 或 `neutral`，預設 `higher`；控制支援增減的圖表之增減標籤色，不改動正負號。兩組之間的差距（男女、兩地）不是變好或變差，寫 `neutral`，差額用文字墨色。
 - `unit`、`period`、`source`：獨立 SVG 的來源列。放進簡報後，每頁來源列改讀頁面的 `sources`，請另填 `sources.source`、`sources.unit`、`sources.period`。
 - 數值用 JSON 數字，缺值用 `null`，0 照常保留。缺值會自動列入證據頁來源列；表格會在原格寫「未提供」，其他圖種依圖種留白、斷線或略去。若缺值本身是論證重點，改用能在原格標示的數字、比較或表格版型。文字稿沒有可畫數字時，選非圖表版型。
 - 原生：`rank`、`line`、`slope`、`share`、`scatter`、`grouped`、`sharetrend`、`ordered` 是 PowerPoint 圖表，`table` 是 PowerPoint 表格。六種概念圖解使用原生文字和圖形，其餘為 SVG（附 PNG 後備）。原生圖可加 `native: false` 改用 SVG；散佈圖有 `refs`，或極小非零值會顯示成 0 時，也會自動改用 SVG 並提示。
@@ -161,9 +161,9 @@ node scripts/png.js out/rank.svg out/rank.png
 
 用於逐項比較前後差距，尤其是等待時間、成本等越低越好的指標。
 
-- 欄位：`periods: [舊期名稱, 新期名稱]`（恰好兩個）、`rows: [{label, values: [舊值, 新值]}]`；選用 `xLabel`（省略時用 `unit`）、`better`、`digits`。值可為 `null`；缺一端時保留列名與有效端點，不畫連線或差額，兩端皆缺值則略去整列。
+- 欄位：`periods: [舊期名稱, 新期名稱]`（恰好兩個）、`rows: [{label, values: [舊值, 新值]}]`；選用 `xLabel`（省略時用 `unit`）、`better`、`digits`。橫軸預設從 0 起；預設層在最小值大於最大值一半時改為貼著資料範圍（點表示位置不表示長度），把寬度留給差距，blue／clay 一律從 0 起。值可為 `null`；缺一端時保留列名與有效端點，不畫連線或差額，兩端皆缺值則略去整列。
 - 輸出：SVG。
-- 常見錯誤：把新舊順序倒過來；下降代表改善卻沿用 `better: "higher"`；把百分比的百分點差誤寫成成長率。此圖的差額是新值減舊值，沒有 `mode` 欄位。
+- 常見錯誤：把新舊順序倒過來；下降代表改善卻沿用 `better: "higher"`；比較兩組（不是前後期）卻沒寫 `better: "neutral"`，差距被染成改善綠；把百分比的百分點差誤寫成成長率。此圖的差額是新值減舊值，沒有 `mode` 欄位。
 - 最小範例：`{"kind":"dumbbell","periods":["調整前","調整後"],"better":"lower","rows":[{"label":"甲","values":[12,8]}]}`。完整檔：[examples/dumbbell.json](../examples/dumbbell.json)。
 
 ### 分組長條 `grouped`
@@ -341,7 +341,7 @@ node scripts/png.js out/rank.svg out/rank.png
 
 用於比較各項假設的低、高情境對同一結果的影響；依影響範圍由大到小排列。
 
-- 欄位：`baseline: 基準結果`、`rows: [{label, low, high}]`；選用 `better: "higher" | "lower"`。每列以基準中線為參照，向兩側畫低、高情境結果。沒填 `better` 時高情境用墨色、低情境用灰，只分兩側、不判好壞；填了才依結果比基準好或差上綠、紅。
+- 欄位：`baseline: 基準結果`、`rows: [{label, low, high}]`；選用 `better: "higher" | "lower" | "neutral"`。每列以基準中線為參照，向兩側畫低、高情境結果。沒填 `better` 或寫 `neutral` 時高情境用墨色、低情境用灰，只分兩側、不判好壞；填了才依結果比基準好或差上綠、紅。
 - 輸出：SVG。
 - 常見錯誤：把 `low`、`high` 當成假設本身的數值，而非假設改變後的**結果**；不固定其他假設；低與高使用不同結果單位。缺值用 `null`，不要把未試算情境當作 0。
 - 最小範例：`{"kind":"tornado","baseline":100,"rows":[{"label":"需求量","low":80,"high":130},{"label":"售價","low":90,"high":120}],"better":"higher"}`。完整檔：[examples/tornado.json](../examples/tornado.json)。

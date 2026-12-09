@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, globSync } from 'node:fs';
-import { T, C, contrast } from '../scripts/core.js';
+import { T, C, contrast, textWidth } from '../scripts/core.js';
 import { render, framed } from '../scripts/svg.js';
 
 const examples = globSync('examples/*.json').map((f) => [f, JSON.parse(readFileSync(f, 'utf8'))]).filter(([, spec]) => spec.kind);
@@ -187,6 +187,25 @@ test('dumbbell: axis from 0, delta colored by better, values sit outside their d
   const after = svg.match(/<text x="([\d.]+)"[^>]*>7\.8<\/text>/), before = svg.match(/<text x="([\d.]+)"[^>]*>12\.4<\/text>/);
   assert.ok(Number(after[1]) < Number(before[1]), 'the smaller value is labeled on the left');
   assert.ok(after[0].includes('text-anchor="end"') && !before[0].includes('text-anchor'));
+});
+
+test('dumbbell: a gap between two groups is neither better nor worse', () => {
+  const gap = { kind: 'dumbbell', better: 'neutral', periods: ['女性', '男性'], rows: [{ label: '甲', values: [281, 366] }, { label: '乙', values: [295, 306] }] };
+  assert.deepEqual(render(gap).model.rows[0].delta, { text: `${T.delta.signs.increase}85`, color: C.text });
+  assert.equal(render({ ...gap, better: 'higher' }).model.rows[0].delta.color, C.better);
+  assert.throws(() => render({ ...gap, better: 'nuetral' }), /better/);
+});
+
+test('dumbbell: values far from 0 get the axis width, values near 0 keep the axis from 0', () => {
+  const chart = (rows, extra = {}) => render({ kind: 'dumbbell', periods: ['前', '後'], rows: rows.map((values, i) => ({ label: `列${i}`, values })), ...extra });
+  assert.equal(chart([[244, 272], [281, 366]]).model.axis.lo, 200, 'the smallest value is more than half the largest');
+  assert.equal(chart([[30, 100], [60, 72]]).model.axis.lo, 0);
+  assert.equal(chart([[-5, 10], [8, 9]]).model.axis.lo, -5);
+  // The unit at the end of the axis clears the last tick label.
+  const { svg } = chart([[244, 272], [281, 366]], { xLabel: '分鐘' });
+  const tick = svg.match(/<text x="([\d.]+)"[^>]*text-anchor="middle"[^>]*>400<\/text>/), unit = svg.match(/<text x="([\d.]+)"[^>]*>分鐘<\/text>/);
+  assert.ok(tick && unit && unit[0].includes('text-anchor="end"'));
+  assert.ok(Number(unit[1]) - textWidth('分鐘', T.type.chart.px) > Number(tick[1]) + textWidth('400', T.type.chart.px) / 2, `${tick[1]} ${unit[1]}`);
 });
 
 test('funnel: focus is the lowest conversion, first step and zero previous have none', () => {
