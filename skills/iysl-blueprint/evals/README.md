@@ -1,6 +1,6 @@
 # Blueprint：自動驗收指令
 
-交付前用這裡的指令核對：簡報用 `check.mjs` 對原稿、建檔後用 `page-audit.mjs` [逐頁稽核](#逐頁稽核)，報告用 `check-report.mjs`。通過只代表下面列出的項目，其餘仍要看預覽。改設計層或引擎時另見[改設計層或引擎時的驗收](#改設計層或引擎時的驗收)。
+交付前用這裡的指令核對：簡報用 `check.mjs` 對原稿，報告用 `check-report.mjs`。格線、字級種類與焦點處數由引擎在建檔當下計數，`check.mjs` 會一併擋下；`page-audit.mjs` [逐頁稽核](#逐頁稽核)留給改設計層或引擎時用。通過只代表下面列出的項目，其餘仍要看預覽。改設計層或引擎時另見[改設計層或引擎時的驗收](#改設計層或引擎時的驗收)。
 
 從 repo 根目錄執行：
 
@@ -52,7 +52,7 @@ node evals/check-report.mjs out/report.html script.md out/report.json
 
 ## 逐頁稽核
 
-`check.mjs` 看的是 `story.json`；`page-audit.mjs` 只讀建好的 `.pptx`，量每一頁實際畫出來的東西。兩者都過才算程式核對完成。
+平常做簡報不必跑這一步：外框對齊格線、一頁的字級種類與焦點處數，引擎在寫入當下就處理並計數。`page-audit.mjs` 只讀建好的 `.pptx`，從成品再量一次每頁實際畫出來的東西，是改設計層、自訂設計層或動到 `scripts/` 繪製程式時的回歸檢查，`npm test` 會對涵蓋樣本跑它。
 
 ```sh
 node evals/page-audit.mjs out/deck.pptx --story out/story.json --check

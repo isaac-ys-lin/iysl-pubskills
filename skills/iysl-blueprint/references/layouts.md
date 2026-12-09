@@ -186,7 +186,7 @@
 
 ## 預覽與交付
 
-預設設計層的簡報先過[逐頁稽核](../evals/README.md#逐頁稽核)：`node evals/page-audit.mjs out/deck.pptx --story out/story.json --check` 從建好的檔案核對格線、字級種類、線寬與用色，不必開 PowerPoint；它不看換行與溢出，所以通過後仍要看下面的預覽。
+格線、字級種類與焦點處數由引擎在建檔當下守住，超過時 `check.mjs` 不通過，平常不必另外稽核；改設計層或引擎時才跑[逐頁稽核](../evals/README.md#逐頁稽核)。畫面只認下面的真實算繪：沒跑預覽就在交付說明寫明「未經真實算繪驗證」。
 
 有 PowerPoint 的 Mac 或 Windows 使用 PowerPoint（Windows 經 PowerShell 自動化）；沒有 PowerPoint，或 PowerPoint 自動化失敗（例如另一份簡報開著對話框）時改用 LibreOffice（`soffice`）。執行 `node scripts/preview.js out/deck.pptx out/preview`，需要 `pdftoppm`、`ffmpeg`，輸出 `page-N.png`、`sheet.png`（整份概覽）與 `deck.pdf`。LibreOffice 可能替換字型，正式字型仍需在 PowerPoint 複查。兩者都不可用時腳本印出原因並以結束碼 1 結束，簡報檔保留，預覽標「受阻」；[SVG／PNG 圖表預覽](charts.md#共通欄位與輸出)可驗圖表，整頁版面仍標未驗。
 

@@ -46,13 +46,12 @@ npm ci
 node -e "require('node:fs').mkdirSync('out', {recursive:true})"
 node evals/check.mjs examples/story.json evals/fixtures/example-script.md
 node scripts/pptx.js examples/story.json out/deck.pptx
-node evals/page-audit.mjs out/deck.pptx --story examples/story.json --check
 node scripts/svg.js examples/rank.json out/rank.svg
 node scripts/png.js out/rank.svg out/rank.png
 node scripts/report.js examples/report.json out/report.html
 ```
 
-`page-audit.mjs` 逐頁核對建好的簡報有沒有守住格線、字級、線寬與用色，通過時印一行「通過：…」。開啟 `out/deck.pptx` 查看簡報；以瀏覽器開啟 `out/report.html` 查看完整 HTML 報告。閱讀型簡報範例見 `examples/story-read.json`。範例及驗收稿為虛構示意資料，不代表真實公司或機構。
+開啟 `out/deck.pptx` 查看簡報；以瀏覽器開啟 `out/report.html` 查看完整 HTML 報告。閱讀型簡報範例見 `examples/story-read.json`。範例及驗收稿為虛構示意資料，不代表真實公司或機構。
 
 ## 預覽與限制
 
@@ -90,7 +89,7 @@ node scripts/pdf.js out/report.html out/print
 | [既有檔案](references/formats.md) | Office／HTML 修改範圍與保留原則 |
 | [設計設定](design/README.md) | 預設的黑版加專色、可選配色與全交付字級索引 |
 | [自訂方法](docs/make-it-yours.md) | 改配色、字型、版型與流程 |
-| [驗收說明](evals/README.md) | 原稿數字核對、逐頁稽核與改設計時的驗收工具 |
+| [驗收說明](evals/README.md) | 原稿數字核對，以及改設計層或引擎時的驗收工具（含逐頁稽核） |
 
 ## 驗證
 
