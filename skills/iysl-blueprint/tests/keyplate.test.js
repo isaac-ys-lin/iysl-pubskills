@@ -25,7 +25,7 @@ const temp = (t) => {
   return dir;
 };
 
-test('設計層自證：灰階具名、無彩、OKLab 明度等距、每階可放字；結構色都在灰階上；字級都在 √2 階梯上', () => {
+test('設計層自證：灰階具名、無彩、相鄰兩階明度分得開、每階可放字；結構色都在灰階上；字級都在 √2 階梯上', () => {
   const design = work();
   assert.deepEqual(checkDesign(design).failures, []);
   assert.ok(Object.keys(design.color.ladder).length <= 7);
@@ -34,7 +34,12 @@ test('設計層自證：灰階具名、無彩、OKLab 明度等距、每階可�
     change(d);
     assert.match(checkDesign(d).failures.join('\n'), pattern);
   };
-  broken((d) => { d.color.ladder.graphite = '#606060'; d.color.textSecondary = d.color.mark = d.color.unchanged = '#606060'; d.color.ordered[2] = d.color.series[2] = '#606060'; d.fill.estimate.svg.stroke = '#606060'; }, /偏離平均/);
+  // 調一階的明度不再因為「不等距」被擋：把石墨調深一點仍然通過。
+  const shifted = JSON.parse(JSON.stringify(work()).replaceAll(work().color.ladder.graphite, '#606060'));
+  assert.deepEqual(checkDesign(shifted).failures, []);
+  // 兩階近到分不開才擋。
+  const crowded = JSON.parse(JSON.stringify(work()).replaceAll(work().color.ladder.silver, '#737373'));
+  assert.match(checkDesign(crowded).failures.join('\n'), /graphite → silver 的 OKLab 明度差 0\.0\d+ 小於 0\.06：這兩階分不開/);
   broken((d) => { d.color.grid = '#E5E5E5'; }, /color\.grid #E5E5E5 不在灰階上/);
   broken((d) => { d.color.text = d.color.focus; }, /color\.text .* 不在灰階上/);
   broken((d) => { d.color.ladder.charcoal = '#3F3F4F'; }, /彩度/);

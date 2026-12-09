@@ -17,7 +17,7 @@
 
 預設層是黑版加一個專色，改色時先決定三件事，再填其餘角色：
 
-1. **灰階** `color.ladder`：3 到 7 個具名的階，由深到淺、不帶色相、OKLab 明度等距，每一階配白字或墨字都要有 4.5:1。`text`、`textSecondary`、`title`、`cover`、`grid`、`gray`、`mark`、`tableRule`、`emphasis`、`dark`、`onDark`、`tint`、`sectionPaper`、`closePaper`、`focusPaper`、`ordered`、`series`、`other`、`unchanged` 都只能取其中一階或紙白。
+1. **灰階** `color.ladder`：3 到 7 個具名的階，由深到淺、不帶色相、相鄰兩階的 OKLab 明度至少差 0.06（建議大致等距），每一階配白字或墨字都要有 4.5:1。`text`、`textSecondary`、`title`、`cover`、`grid`、`gray`、`mark`、`tableRule`、`emphasis`、`dark`、`onDark`、`tint`、`sectionPaper`、`closePaper`、`focusPaper`、`ordered`、`series`、`other`、`unchanged` 都只能取其中一階或紙白。
 2. **專色** `color.focus`：只有一個，要和灰階一眼分得開。品牌色通常放這裡。它的用量由 `budget.focusPerPage` 控制，不是靠多配幾個強調色。
 3. **有彩色的例外**：`categorical`（分辨類別的圖預設用的類別色相）、`better` 改善、`worse` 惡化。不要把正負號當成好壞的替代訊號。
 

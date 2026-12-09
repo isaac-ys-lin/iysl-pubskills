@@ -69,6 +69,8 @@ export function apca(text, background) {
 
 // Roles that may carry hue on a key-plate layer: the spot color, the category hues and the two signals.
 const CHROMATIC_ROLES = new Set(['focus', 'categorical', 'better', 'worse']);
+// Neighbouring gray steps must differ by at least this much OKLab lightness, the same floor color.ordered uses.
+const LADDER_GAP = 0.06;
 const NEUTRAL = 0.015;
 
 export function checkDesign(design) {
@@ -145,7 +147,9 @@ export function checkDesign(design) {
     if (rungs.size > 6) failures.push(`${where} 用了 ${rungs.size} 階字級（上限 6 階）：合併相近的角色。`);
   }
   if (c.ladder) {
-    // The ladder is the layer's whole neutral vocabulary: named steps, neutral, evenly spaced in OKLab lightness,
+    // The ladder is the layer's whole neutral vocabulary: named steps, neutral, each lighter than the one before by enough
+    // to tell them apart (LADDER_GAP in OKLab lightness; the default layer spaces them about 0.15 apart, but even spacing
+    // is a choice, not a rule: holding it to a tolerance left no room to tune one step for contrast),
     // each one usable under a label. Every role outside the chromatic ones must be a step of it, or paper.
     const steps = Object.entries(c.ladder);
     checks++;
@@ -153,7 +157,7 @@ export function checkDesign(design) {
     steps.forEach(([name, value]) => validHex(`color.ladder.${name}`, value));
     if (failures.length) return { failures, warnings, checks };
     const light = steps.map(([, value]) => oklab(value));
-    const gaps = light.slice(1).map((lab, i) => lab[0] - light[i][0]), mean = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+    const gaps = light.slice(1).map((lab, i) => lab[0] - light[i][0]);
     steps.forEach(([name, value], i) => {
       checks += 2;
       const chroma = Math.hypot(light[i][1], light[i][2]);
@@ -163,7 +167,7 @@ export function checkDesign(design) {
       if (!i) return;
       checks++;
       if (gaps[i - 1] <= 0) failures.push(`color.ladder.${name} 沒有比前一階亮：灰階由深到淺排列。`);
-      else if (Math.abs(gaps[i - 1] - mean) > 0.005) failures.push(`color.ladder ${steps[i - 1][0]} → ${name} 的 OKLab 明度差 ${gaps[i - 1].toFixed(4)}，偏離平均 ${mean.toFixed(4)} 超過 0.005：各階要等距。`);
+      else if (gaps[i - 1] < LADDER_GAP) failures.push(`color.ladder ${steps[i - 1][0]} → ${name} 的 OKLab 明度差 ${gaps[i - 1].toFixed(4)} 小於 ${LADDER_GAP}：這兩階分不開，拉開明度或併成一階。`);
     });
     const onLadder = new Set([...steps.map(([, value]) => value.toLowerCase()), c.onDark[0].toLowerCase()]);
     for (const [role, value] of Object.entries(c)) {

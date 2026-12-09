@@ -94,7 +94,7 @@ node evals/page-audit.mjs out/deck.pptx --story out/story.json --check
 
 `node scripts/check-design.js` 檢查預設層，帶路徑則檢查該檔；有任何失敗以 `1` 結束。除了既有的格式、對比與色覺檢查，有灰階（`color.ladder`）或字級階梯（`type.scale`）的設計層還會檢查：
 
-- 灰階是 3 到 7 個有名字的階：每階不帶色相、由深到淺、相鄰兩階的 OKLab 明度差相等，而且每一階上面都放得了對比 4.5:1 以上的標籤。
+- 灰階是 3 到 7 個有名字的階：每階不帶色相、由深到淺、相鄰兩階的 OKLab 明度至少差 0.06，而且每一階上面都放得了對比 4.5:1 以上的標籤。
 - 專色、類別色相與增減訊號以外的每個顏色角色（文字、格線、底色、`color.series`、`color.ordered`、`color.other` 等），都必須是灰階的某一階或紙白；專色本身要有足夠彩度，和灰階一眼分得開。
 - 字級：設計層有 `type.scale` 時，`type` 的每個角色都要落在「最小字級 × 比例^k」的階梯上、不小於最小字級，整份不超過 6 階；`read.type` 有自己的 `scale` 時一併檢查。
 - `colorChecks.apca` 列出的角色，在紙面與淡底上的 APCA Lc 都達到各自門檻。
