@@ -56,7 +56,7 @@
 
 預設設計層的 `body` 每行約 24 個中文字、最多三行約 72 字；標點與手動換行也佔容量，末行孤字需調整斷點。
 
-`numbers.visual.items` 的每項是 `{label, value, unit?, prev?, mode?, digits?, better?, deltaSuffix?, note?}`；`note` 是數字下方的一行說明，交代口徑或比較基準。`value` 可為數字、顯示字串或 `null`；數字依 `digits` 格式化，未指定時照數值本身的小數位顯示（24.7 顯示 24.7），增減值照前後值的小數位。四格時使用設計層較小的固定數字字級，過長仍警告而不自動縮字。數字搭 `prev` 時可算增減，須明寫 `better: "higher"` 或 `"lower"`；`mode` 預設 `abs`（差額），另有 `pct`（相對百分比）、`pp`（百分點）。前期為 0 時改用差額；字串值不計算增減。
+`numbers.visual.items` 的每項是 `{label, value, unit?, prev?, mode?, digits?, better?, deltaSuffix?, note?}`；`note` 是數字下方的一行說明，交代口徑或比較基準。`value` 可為數字、顯示字串或 `null`；數字依 `digits` 格式化，未指定時照數值本身的小數位顯示（24.7 顯示 24.7），增減值照前後值的小數位。四格時使用設計層較小的固定數字字級，過長仍警告而不自動縮字。數字搭 `prev` 時可算增減；指標有明確好壞方向時寫 `better: "higher"` 或 `"lower"`，沒寫時預設層的增減用墨色並提醒一次，無所謂好壞寫 `"neutral"`（blue／clay 沒寫時當成 `higher`）；`mode` 預設 `abs`（差額），另有 `pct`（相對百分比）、`pp`（百分點）。前期為 0 時改用差額；字串值不計算增減。
 
 `kpi.visual` 為 `{main: {label, value, unit?, digits?, benchmarks: [{label, value, unit?, digits?}]}, secondary?: [{label, value, unit?, digits?}]}`。主數字在左，1～3 個對照逐列置於下方，右側直排 0～4 個次要指標。每個 `value` 可為數字或顯示字串，數字依該項的 `digits` 格式化；論證必要但缺值時可用 `null`，畫面標「未提供」並列入來源列。
 

@@ -56,6 +56,7 @@
       "lede": "指標：年騎乘量・範圍：五個行政區・期間：2024–2025・單位：萬次",
       "visual": {
         "kind": "slope",
+        "better": "higher",
         "periods": [
           "2024",
           "2025"
@@ -130,6 +131,7 @@
             "title": "四項營運指標，2024 年對比 2025 年",
             "visual": {
               "kind": "table",
+              "better": "higher",
               "columns": [
                 {
                   "name": "指標",

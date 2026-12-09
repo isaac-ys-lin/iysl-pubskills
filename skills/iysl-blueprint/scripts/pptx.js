@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, format as formatPath, parse as parsePath } from 'node:path';
 import PptxGenJS from 'pptxgenjs';
 import JSZip from 'jszip';
-import { T, C, MARK, PLATE, FOCUS_BUDGET, SLIDE_FONT, delta, formatValue, textWidth, documentCategories, borrowedNotice, prepare, decimalsOf, shownDigits, textOn, tickText, boxesOverlap, segmentHitsBox } from './core.js';
+import { T, C, MARK, PLATE, FOCUS_BUDGET, SLIDE_FONT, delta, formatValue, textWidth, noDirection, documentCategories, borrowedNotice, prepare, decimalsOf, shownDigits, textOn, tickText, boxesOverlap, segmentHitsBox } from './core.js';
 import { render } from './svg.js';
 import { swimlaneLayout } from './swimlane.js';
 import { DIAGRAMS, diagramFit } from './diagram.js';
@@ -977,8 +977,8 @@ LAYOUT.numbers = (slide, ctx) => {
     slide.addText([run(value, { px: N }), run(it.value !== null && it.unit ? ` ${it.unit}` : '', { px: B, color: C.textSecondary })].filter((r) => r.text),
       { x: inch(x + 16), y: inch(top + 16 + LABEL * LH + 16), w: inch(cw - 16), h: inch(N * 1.15), margin: 0, valign: 'bottom' });
     if (typeof it.value === 'number' && it.prev !== undefined) {
-      if (!it.better) ctx.warn(`第 ${ctx.n} 頁「${it.label}」有前期值但沒寫 better，預設越高越好`);
-      const d = delta(it.prev, it.value, { better: it.better ?? 'higher', mode: it.mode ?? 'abs', digits: shownDigits(it.digits, it.prev, it.value), suffix: it.deltaSuffix ?? '' });
+      if (!it.better) ctx.warn(`第 ${ctx.n} 頁${noDirection(it.label)}`);
+      const d = delta(it.prev, it.value, { better: it.better, mode: it.mode ?? 'abs', digits: shownDigits(it.digits, it.prev, it.value), suffix: it.deltaSuffix ?? '' });
       if (d) text(slide, d.text, { x: x + 16, y: top + 16 + LABEL * LH + 16 + N * 1.15 + 16, w: cw - 16, h: B * 1.4, px: B, color: d.color });
     }
     if (it.note) text(slide, it.note, { x: x + 16, y: top + deltaY + B * 1.4 + 8, w: cw - 16, h: noteN * B * LH, px: B, lineHeight: LH });
@@ -1026,8 +1026,8 @@ LAYOUT.summary = (slide, ctx) => {
       textY += 8 + noteH;
     }
     if (typeof it.value === 'number' && it.prev !== undefined) {
-      if (!it.better) ctx.warn(`第 ${ctx.n} 頁「${it.label}」有前期值但沒寫 better，預設越高越好`);
-      const d = delta(it.prev, it.value, { better: it.better ?? 'higher', mode: it.mode ?? 'abs', digits: shownDigits(it.digits, it.prev, it.value), suffix: it.deltaSuffix ?? '' });
+      if (!it.better) ctx.warn(`第 ${ctx.n} 頁${noDirection(it.label)}`);
+      const d = delta(it.prev, it.value, { better: it.better, mode: it.mode ?? 'abs', digits: shownDigits(it.digits, it.prev, it.value), suffix: it.deltaSuffix ?? '' });
       if (d) {
         text(slide, d.text, { x, y: textY + 8, w, h: LABEL * LH, color: d.color });
         textY += 8 + LABEL * LH;
@@ -1476,8 +1476,8 @@ LAYOUT.scorecard = (slide, ctx) => {
     const extraY = valY + N * 1.15 + 6;
     let showedDelta = false;
     if (typeof m.value === 'number' && typeof m.prev === 'number') {
-      if (!m.better) ctx.warn(`第 ${ctx.n} 頁「${m.label}」有前期值但沒寫 better，預設越高越好`);
-      const d = delta(m.prev, m.value, { better: m.better ?? 'higher', mode: m.mode ?? 'abs', digits: shownDigits(m.digits, m.prev, m.value), suffix: m.deltaSuffix ?? '' });
+      if (!m.better) ctx.warn(`第 ${ctx.n} 頁${noDirection(m.label)}`);
+      const d = delta(m.prev, m.value, { better: m.better, mode: m.mode ?? 'abs', digits: shownDigits(m.digits, m.prev, m.value), suffix: m.deltaSuffix ?? '' });
       if (d) {
         text(slide, d.text, { x: mx + pad, y: extraY, w: tw, h: LABEL * LH, color: d.color });
         showedDelta = true;

@@ -39,11 +39,14 @@ test('delta: sign is literal, color follows better', () => {
 
 test('delta: edge cases', () => {
   assert.equal(delta(null, 5), null, 'no previous value: omit');
-  assert.deepEqual(delta(0, 5, { mode: 'pct' }), { text: `${T.delta.signs.increase}5`, color: C.better }, 'previous 0: absolute only');
+  const better = 'higher';
+  assert.deepEqual(delta(0, 5, { better, mode: 'pct' }), { text: `${T.delta.signs.increase}5`, color: C.better }, 'previous 0: absolute only');
   assert.deepEqual(delta(5, 5), { text: '±0', color: C.unchanged }, 'no change');
-  assert.deepEqual(delta(66, 68.1, { mode: 'pp', digits: 1 }), { text: `${T.delta.signs.increase}2.1 個百分點`, color: C.better });
-  assert.deepEqual(delta(100, 128, { mode: 'pct' }), { text: `${T.delta.signs.increase}28%`, color: C.better });
-  assert.deepEqual(delta(10, 10.04, { digits: 1 }), { text: `${T.delta.signs.increase}<0.1`, color: C.better }, 'tiny change keeps its sign');
+  assert.deepEqual(delta(66, 68.1, { better, mode: 'pp', digits: 1 }), { text: `${T.delta.signs.increase}2.1 個百分點`, color: C.better });
+  assert.deepEqual(delta(100, 128, { better, mode: 'pct' }), { text: `${T.delta.signs.increase}28%`, color: C.better });
+  assert.deepEqual(delta(10, 10.04, { better, digits: 1 }), { text: `${T.delta.signs.increase}<0.1`, color: C.better }, 'tiny change keeps its sign');
+  // Left out, the direction follows the layer: this one colors nothing until the author says which way is good.
+  assert.deepEqual(delta(100, 128, { mode: 'pct' }), { text: `${T.delta.signs.increase}28%`, color: C.text }, 'no direction: ink');
 });
 
 test('niceTicks: positive, mixed and all-negative ranges', () => {

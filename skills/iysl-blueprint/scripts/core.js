@@ -45,9 +45,10 @@ export function formatValue(v, { digits = 0, suffix = '' } = {}) {
 }
 
 // Change label: the sign is literal, the color says better or worse. better: 'neutral' is a difference that is neither,
-// such as the gap between two groups, and keeps the text color.
+// such as the gap between two groups, and keeps the text color. Left out, it follows the layer (delta.better.default):
+// up or down is arithmetic, good or bad is the author's call, so the key-plate layer colors nothing until told.
 // mode: 'abs' difference, 'pct' percent change, 'pp' difference between two percentages.
-export function delta(prev, curr, { better = 'higher', mode = 'abs', digits = 0, suffix = '' } = {}) {
+export function delta(prev, curr, { better = tokens.delta.better.default, mode = 'abs', digits = 0, suffix = '' } = {}) {
   if (!isNum(prev) || !isNum(curr)) return null;
   if (mode === 'pct' && prev === 0) mode = 'abs';
   const d = mode === 'pct' ? ((curr - prev) / Math.abs(prev)) * 100 : curr - prev;
@@ -242,6 +243,11 @@ const numOrNull = (v) => v === null || isNum(v);
 const need = (ok, msg) => { if (!ok) throw new Error(msg); };
 const fmt = (m) => (v) => formatValue(v, { digits: m.digits });
 
+// Charts that print a change label. Where the layer's default is neutral, a spec that leaves better out is told once.
+const CHANGE_KINDS = new Set(['slope', 'dumbbell', 'bridge', 'bullet']);
+export const NO_DIRECTION = '沒寫 better，差額以墨色呈現；指標有明確好壞方向時填 higher 或 lower，無所謂好壞可保留。';
+export const noDirection = (label) => (tokens.delta.better.default === 'neutral' ? `「${label}」${NO_DIRECTION}` : `「${label}」有前期值但沒寫 better，預設越高越好`);
+
 export function prepare(spec, opts = {}) {
   need(spec && typeof spec === 'object', '圖表 spec 必須是物件');
   const fn = KINDS[spec.kind];
@@ -253,6 +259,10 @@ export function prepare(spec, opts = {}) {
   need(spec.palette === undefined || ['ink', 'hue'].includes(spec.palette), '圖表的 palette 只能是 ink 或 hue');
   need(spec.better === undefined || ['higher', 'lower', 'neutral'].includes(spec.better), '圖表的 better 只能是 higher、lower 或 neutral');
   const built = fn(spec, model, opts);
+  if (spec.better === undefined && tokens.delta.better.default === 'neutral'
+    && (CHANGE_KINDS.has(spec.kind) || (spec.kind === 'table' && spec.columns.some((c) => c.type === 'delta' && c.better === undefined)))) {
+    built.warnings.push(NO_DIRECTION);
+  }
   built.focusSlots = focusSlots(built);
   need(!DIAGRAM_BUDGET?.[spec.kind] || built.focusSlots <= FOCUS_BUDGET, `${spec.kind} 的 focus 標了 ${built.focusSlots} 處，上限 ${FOCUS_BUDGET} 處：只留這張圖要讀者帶走的一兩處。`);
   if (built.focusSlots > FOCUS_BUDGET) built.warnings.push(`focus 標了 ${built.focusSlots} 處，上限 ${FOCUS_BUDGET} 處：只留最該看的一兩處，其餘交給標籤文字。`);

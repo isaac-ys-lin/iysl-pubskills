@@ -128,13 +128,39 @@ test('share: 其他 is hatched in SVG, other segments are solid', () => {
 
 test('bridge: totals are checked, colors follow better, axis covers a dip below 0', () => {
   const steps = [{ label: '年初', value: 100, total: true }, { label: '減少', value: -300 }, { label: '年末', value: -150, total: true }];
-  const { model } = render({ kind: 'bridge', steps });
+  const { model } = render({ kind: 'bridge', better: 'higher', steps });
   assert.ok(model.warnings.some((w) => w.includes('累計')), 'a total that disagrees with the running sum warns');
   assert.ok(model.axis.lo <= -200);
   assert.equal(model.steps[1].color, C.worse);
   const lower = render({ kind: 'bridge', better: 'lower', steps: [{ label: 'A', value: 10, total: true }, { label: '降', value: -4 }, { label: 'B', value: 6, total: true }] });
   assert.equal(lower.model.steps[1].color, C.better);
   assert.deepEqual(lower.model.warnings, []);
+});
+
+test('沒寫 better：差額用墨色並提醒一次；寫了 neutral 或方向就不提醒', () => {
+  assert.equal(T.delta.better.default, 'neutral');
+  const steps = [{ label: 'A', value: 10, total: true }, { label: '降', value: -4 }, { label: 'B', value: 6, total: true }];
+  const told = (m) => m.warnings.filter((w) => w.includes('沒寫 better'));
+  const cases = [
+    [{ kind: 'bridge', steps }, (m) => m.steps[1].color],
+    [{ kind: 'slope', periods: ['前', '後'], rows: [{ label: '甲', values: [10, 14] }] }, (m) => m.rows[0].delta.color],
+    [{ kind: 'dumbbell', periods: ['男', '女'], rows: [{ label: '甲', values: [10, 14] }] }, (m) => m.rows[0].delta.color],
+    [{ kind: 'bullet', rows: [{ label: '甲', value: 92, target: 100 }] }, (m) => m.rows[0].delta.color],
+    [{ kind: 'table', columns: [{ name: '項目', type: 'text' }, { name: '變化', type: 'delta' }], rows: [['甲', 3]] }, (m) => m.rows[0].cells[1].color],
+  ];
+  for (const [spec, color] of cases) {
+    const plain = render(spec).model;
+    assert.equal(color(plain), C.text, spec.kind);
+    assert.equal(told(plain).length, 1, spec.kind);
+    assert.match(told(plain)[0], /無所謂好壞可保留/);
+    assert.deepEqual(told(render({ ...spec, better: 'neutral' }).model), [], `${spec.kind} neutral`);
+    const up = render({ ...spec, better: 'higher' }).model;
+    assert.deepEqual(told(up), [], `${spec.kind} higher`);
+    assert.notEqual(color(up), C.text, `${spec.kind} higher`);
+  }
+  // 表格的方向寫在欄位上也算寫了；沒有差額欄的表格不提醒。
+  assert.deepEqual(told(render({ kind: 'table', columns: [{ name: '項目', type: 'text' }, { name: '變化', type: 'delta', better: 'lower' }], rows: [['甲', 3]] }).model), []);
+  assert.deepEqual(told(render({ kind: 'table', columns: [{ name: '項目', type: 'text' }, { name: '值', type: 'number' }], rows: [['甲', 3]] }).model), []);
 });
 
 test('bridge：預估值的斜線使用生效設計層的顏色', () => {

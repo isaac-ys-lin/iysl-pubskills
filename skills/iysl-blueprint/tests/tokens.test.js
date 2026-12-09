@@ -195,6 +195,17 @@ test('blue、clay 的啞鈴圖橫軸仍從 0 起', () => {
   for (const file of ['tokens.blue.json', 'tokens.clay.json']) assert.equal(result(run(code, { tokens: `design/${file}` })), 0, file);
 });
 
+test('沒寫 better：預設層差額用墨色，blue、clay 仍當成越高越好', () => {
+  const code = `
+    import { render } from ${JSON.stringify(moduleUrl('svg'))};
+    import { C } from ${JSON.stringify(moduleUrl('core'))};
+    const { model } = render({ kind: 'slope', periods: ['前', '後'], rows: [{ label: '甲', values: [10, 14] }] });
+    const color = model.rows[0].delta.color;
+    console.log(JSON.stringify([color === C.text ? 'ink' : color === C.better ? 'better' : 'other', model.warnings.filter((w) => w.includes('沒寫 better')).length]));`;
+  assert.deepEqual(result(run(code)), ['ink', 1]);
+  for (const file of ['tokens.blue.json', 'tokens.clay.json']) assert.deepEqual(result(run(code, { tokens: `design/${file}` })), ['better', 0], file);
+});
+
 test('選用 B′ 與 clay 的章節保留原尺標顏色', () => {
   for (const file of ['tokens.blue.json', 'tokens.clay.json']) {
     const design = readDesign(file);

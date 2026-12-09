@@ -210,7 +210,7 @@ export async function check(story, script, { baseDir = '.' } = {}) {
     }
     if (page.type === 'numbers' || page.type === 'summary' || page.type === 'scorecard') for (const item of (page.type === 'scorecard' ? page.visual.metrics : page.visual.items)) {
       if (typeof item.value !== 'number' || typeof item.prev !== 'number') continue;
-      const change = delta(item.prev, item.value, { better: item.better ?? 'higher', mode: item.mode ?? 'abs', digits: shownDigits(item.digits, item.prev, item.value), suffix: item.deltaSuffix ?? '' });
+      const change = delta(item.prev, item.value, { better: item.better, mode: item.mode ?? 'abs', digits: shownDigits(item.digits, item.prev, item.value), suffix: item.deltaSuffix ?? '' });
       const labels = numbers(change?.text ?? '');
       picture.push(...labels, ...labels.map((n) => ({ ...n, value: Math.abs(n.value) })));
     }
