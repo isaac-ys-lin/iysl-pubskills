@@ -1,7 +1,7 @@
 // Coverage story: every layout with its focus on and off, then every chart kind with its focus on and off.
 // The example stories only reach some layouts and half the chart kinds, so audits that read them alone miss the rest.
 // node evals/coverage.mjs out.json [--mode read] [--skip swimlane,tree] [--svg]
-// --svg sets "native": false on every chart, so evals/draft-render.mjs can draw each page without PowerPoint.
+// --svg sets "native": false on every chart, so the embedded-SVG drawing path is covered as well as the native one.
 // Writes out.json and out.manifest.json ([{ n, id }]); ids stay stable across versions so audits can line pages up.
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

@@ -88,8 +88,6 @@ node evals/page-audit.mjs out/deck.pptx --story out/story.json --check
 | `node evals/coverage.mjs out/cov.json` | 產出每個版型、每種圖各一頁（焦點開與關）的涵蓋樣本 |
 | `node evals/page-audit.mjs out/cov.pptx --check` | 涵蓋樣本的每一頁是否守住格線、字級、線寬與用色 |
 | `node evals/golden.mjs out/golden.json` | 這次修改有沒有動到別的設計層 |
-| `node evals/draft-render.mjs out/cov-svg.pptx out/draft` | 沒有 PowerPoint 時先看每頁的草圖（樣本用 `--svg` 建） |
-| `node evals/ink-plates.mjs out/cov-svg.pptx --check` | 彩色落在哪裡、結構有沒有混進裝飾色（樣本用 `--svg` 建） |
 | `BLUEPRINT_TOKENS_TRACE=out/trace.txt` | 設計層的哪些設定真的有程式在讀 |
 
 ### 設計層檢查
@@ -115,7 +113,7 @@ node evals/page-audit.mjs out/cov.pptx --manifest out/cov.manifest.json --check
 
 - `--mode read` 產出閱讀版樣本。
 - `--skip swimlane,tree` 略過指定圖種（對照還沒有該圖種的舊版本時用）。
-- `--svg` 把每張圖設成 `"native": false`，讓不經 PowerPoint 的工具（草圖、用色量測）畫得出圖表。
+- `--svg` 把每張圖設成 `"native": false`，讓內嵌 SVG 的繪圖路徑也被涵蓋（設定追蹤與逐頁稽核會量到 SVG 圖內的字級、線寬與用色）。
 
 樣本的內容是拼出來的，建檔時出現容量警告屬正常；這裡看的是稽核結果，不是樣本文案。
 
@@ -130,26 +128,6 @@ node evals/golden.mjs --compare out/before.json out/after.json --layers blue,cla
 `golden.mjs` 用涵蓋樣本和範例簡報，在每個設計層（`blue`、`clay`、`work`）與兩種模式下各建一次檔，把每張投影片、圖表與圖片的內容各算一個雜湊，連同建檔警告存成 JSON。`--root` 指向另一份 skill 資料夾（例如修改前的 git worktree），用那一份的 `scripts/pptx.js` 建檔。`--compare` 逐項比對，列出「不同」「缺少」「警告不同」的項目，有任何一項就以 `1` 結束。
 
 只改預設層時，`--layers blue,clay` 應該全部相同；有不同就代表改動外溢到別的設計層。兩邊的圖種不一樣多時，兩次都加同一組 `--skip`。這個指令會建十幾份簡報，需要一點時間，和別的重型工作錯開跑。
-
-### 不開 PowerPoint 的草圖
-
-```sh
-node evals/coverage.mjs out/cov-svg.json --svg
-node scripts/pptx.js out/cov-svg.json out/cov-svg.pptx
-node evals/draft-render.mjs out/cov-svg.pptx out/draft --scale 0.5
-```
-
-`draft-render.mjs` 直接讀 `.pptx`，把每頁重畫成 `page-NN.png`。它只讀檔案，所以不同版本建出的簡報是同一支程式畫的，可以逐像素比較。限制有兩個：原生圖表與表格只畫虛線外框，換行是估算的。涵蓋樣本用 `coverage.mjs --svg` 建就看得到圖；自己的簡報沒有這個旗標，要先看圖就複製一份 JSON、在每張圖表與表格加 `"native": false` 另建一份對照檔（概念圖解本來就畫得出來，不用加）。這個工具只輸出逐頁 PNG，沒有縮圖總覽。交付前的實際樣子仍以 `node scripts/preview.js` 為準。
-
-### 改設計時對照用色
-
-```sh
-node evals/ink-plates.mjs out/cov-svg.pptx --manifest out/cov-svg.manifest.json --csv out/ink.csv --check
-```
-
-`ink-plates.mjs` 用上面的草圖把每頁拆成兩塊版來量：結構（文字、線、框）與圖表（圖片）。每塊版各算專色、增減訊號、類別色與其他彩色占頁面面積的百分比，`--csv` 存每頁明細，畫面印整份加總。另外數每頁有幾處焦點：彼此距離小於頁寬 1/32 的一群專色記號算一處，所以長條和它自己的標籤只算一次。`--check` 在結構版出現專色與增減訊號以外的彩色、或某頁焦點超過 `budget.focusPerPage` 時，列出頁碼並以 `1` 結束。簡報同樣要用 `--svg` 建，否則圖表那塊版量不到。預設層排在最後的類別色和專色是同一個深藍，像素分不出類別與焦點，這時稽核會印出「色相相同」的提醒，圖表的專色面積與焦點處數會把那個類別算進去；要單獨量焦點，複製 `design/tokens.json`、把 `color.focus` 換成不和其他角色撞色相的顏色（例如 `#9A7B00`），用 `BLUEPRINT_TOKENS=副本 node scripts/pptx.js …` 建檔，再以 `--tokens 副本` 量。
-
-數字用來定位要看的頁，不設全份通用門檻：比較修改前後時，專色面積應該變小而且集中在主張點名的地方；類別色只應該出現在分辨類別的圖上（比例、組成、多條折線），結構那塊版永遠是 0（用上面的替身專色量）。每個彩色像素歸給色相最近的角色（28° 以內）；預設層的類別綠和「變好」的綠色相只差 1°，類別綠的邊緣像素會有一小部分算成訊號（涵蓋簡報最多的一頁是 0.18%），所以區分類別填色、圖片和裝飾仍須看實頁；灰階頁應能靠文字、粗細、位置或順序找到同一結論。
 
 ### 哪些設定有人在讀
 
@@ -168,4 +146,4 @@ BLUEPRINT_TOKENS_TRACE=out/trace.txt node scripts/pptx.js out/cov.json out/cov.p
 3. `golden.mjs --compare … --layers blue,clay` 全部相同（除非這次本來就要改它們）。
 4. 範例仍通過 `node evals/check.mjs examples/story.json evals/fixtures/example-script.md`。
 5. 設計層沒有程式不讀的設定，`design/` 的說明文件沒有設計層以外的色碼；這兩項由 `node --test tests/keyplate.test.js` 一起檢查。
-6. 用 `node scripts/preview.js` 看過代表頁的實際預覽，並轉灰階確認層級還在。
+6. 用 `node scripts/preview.js` 看過代表頁的實際預覽，並轉灰階確認層級還在。畫面只認這一步的真實算繪：這裡沒有不開 PowerPoint 的替代草圖，沒跑就在回報裡寫明「未經真實算繪驗證」。

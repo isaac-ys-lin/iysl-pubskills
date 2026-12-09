@@ -9,8 +9,9 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { calcAPCA } from 'apca-w3';
 import { checkDesign, apca } from '../scripts/check-design.js';
-import { documentCategories, categoryColors } from '../scripts/core.js';
-import { build } from '../scripts/pptx.js';
+import { documentCategories, categoryColors, prepare } from '../scripts/core.js';
+import { build, deckCategories } from '../scripts/pptx.js';
+import { DIAGRAMS } from '../scripts/diagram.js';
 import { auditDeck } from '../evals/page-audit.mjs';
 import { loadTokens } from '../scripts/tokens.js';
 import { coverageStory } from '../evals/coverage.mjs';
@@ -133,31 +134,20 @@ test('灰階圖不佔類別色位：之後的類別圖從第一個類別色取�
   assert.deepEqual(documentCategories([share(['睡眠'], { palette: 'hue' }), share(['獨處'])]), ['睡眠', '獨處']);
 });
 
-test('涵蓋簡報分色：結構沒有專色與增減訊號以外的彩色，類別色只出現在分辨類別的圖，每頁焦點不超過額度', (t) => {
-  const dir = temp(t);
-  const { story, manifest } = coverageStory({ svg: true });
-  writeFileSync(join(dir, 'svg.json'), JSON.stringify(story));
-  writeFileSync(join(dir, 'svg.manifest.json'), JSON.stringify(manifest));
-  // 最後一個類別色與專色同色，像素分不出來；量的時候把專色換成不和任何角色撞色相的替身，類別藍就不會被數成焦點。
+test('涵蓋簡報分色：類別色只出現在分辨類別的圖，每頁焦點不超過額度，最後一個類別色與專色同色', async () => {
   const layer = work();
   assert.equal(layer.color.categorical.at(-1), layer.color.focus);
-  layer.color.focus = '#9A7B00';
-  writeFileSync(join(dir, 'stand-in.json'), JSON.stringify(layer));
-  const made = node(['scripts/pptx.js', join(dir, 'svg.json'), join(dir, 'svg.pptx')], { BLUEPRINT_TOKENS: join(dir, 'stand-in.json') });
-  assert.equal(made.status, 0, made.stderr);
-  const plates = node(['evals/ink-plates.mjs', join(dir, 'svg.pptx'), '--tokens', join(dir, 'stand-in.json'), '--manifest', join(dir, 'svg.manifest.json'), '--csv', join(dir, 'ink.csv'), '--check']);
-  assert.equal(plates.status, 0, plates.stderr);
-  assert.doesNotMatch(plates.stderr, /色相相同/);
-  // 用原本的設計層量，稽核要說明類別色與專色同色，不能默默把類別算成焦點。
-  const plain = node(['scripts/pptx.js', join(dir, 'svg.json'), join(dir, 'plain.pptx')]);
-  assert.equal(plain.status, 0, plain.stderr);
-  assert.match(node(['evals/ink-plates.mjs', join(dir, 'plain.pptx')]).stderr, /類別色 #1E3A7A 與專色 #1E3A7A 色相相同/);
-  const rows = readFileSync(join(dir, 'ink.csv'), 'utf8').trim().split('\n').slice(1).map((line) => line.split(','));
-  assert.equal(rows.length, story.pages.length);
-  assert.ok(rows.every((r) => Number(r[4]) === 0 && Number(r[8]) === 0), '結構裝飾色、圖表裡色票以外的彩色都應為 0');
-  // 類別色只落在用類別分色的圖上：share、sharetrend、waffle、mekko、contrib、categorical 的 grouped、沒有 focus 的多系列 line。
-  const byCategory = story.pages.flatMap((page, i) => (documentCategories([page.visual]).length ? [i + 1] : []));
-  assert.ok(byCategory.length >= 5);
-  assert.deepEqual(rows.filter((r) => Number(r[7]) > 0).map((r) => Number(r[0])), byCategory);
-  assert.ok(rows.some((r) => Number(r[9]) >= 1) && rows.every((r) => Number(r[9]) <= 2), '焦點處數應在 1 到 2 之間');
+  // 前三個類別色只當類別用，從每頁圖表的模型找它們；深藍同時是專色，所以不拿來判斷。
+  const hues = layer.color.categorical.slice(0, -1);
+  for (const svg of [false, true]) {
+    const { story } = coverageStory({ svg });
+    const order = deckCategories(story);
+    const visuals = (page) => (page.type === 'panels' ? page.visual.items.map((cell) => cell.visual) : [page.visual]).filter((v) => v?.kind && !DIAGRAMS[v.kind]);
+    const usesHue = (page) => visuals(page).some((v) => hues.some((hue) => JSON.stringify(prepare(v, { categoryOrder: order })).includes(hue)));
+    const byCategory = story.pages.flatMap((page, i) => (documentCategories(visuals(page)).length ? [i + 1] : []));
+    assert.ok(byCategory.length >= 5);
+    assert.deepEqual(story.pages.flatMap((page, i) => (usesHue(page) ? [i + 1] : [])), byCategory);
+    const { measured } = await build(story, { baseDir: root });
+    assert.ok(measured.some((p) => p.focus >= 1) && measured.every((p) => p.focus <= layer.budget.focusPerPage), '焦點處數應在 1 到額度之間');
+  }
 });
