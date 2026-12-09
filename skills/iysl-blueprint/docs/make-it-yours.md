@@ -79,7 +79,7 @@ Blueprint 設計層 focus-gray-test v1.1：未通過 48 項檢查，4 項失敗�
 | 缺值要揭露 | `scripts/core.js` 的圖表模型、`scripts/pptx.js` 的 `sourceRow`；`tests/null-behavior.test.js`。 |
 | 增減好壞依指標判定 | `scripts/core.js` 的 `delta`；`tests/core.test.js`、`tests/charts.test.js`。 |
 | 沒內容的版面格可省略，缺少的資料不能藏 | `scripts/pptx.js` 的 `emptyCell`、`sourceRow`；`tests/layouts-phase2.test.js`、`tests/null-behavior.test.js`。 |
-| 類別先分得開：放得下的類別各拿一階（預設層是灰階加直接標籤，`"palette": "hue"` 才用色相），超出才併入「其他」 | `scripts/core.js` 的 `categoryColors`、`borrowedNotice`、`KINDS.share`；`tests/core.test.js`、`tests/charts.test.js`、`tests/contrib.test.js`。 |
+| 類別先分得開：放得下的類別各拿一階（預設層是四個低彩度類別色，`"palette": "ink"` 改用灰階加直接標籤），超出才併入「其他」 | `scripts/core.js` 的 `categoryColors`、`borrowedNotice`、`KINDS.share`；`tests/core.test.js`、`tests/charts.test.js`、`tests/contrib.test.js`。 |
 | 每頁有來源列 | `scripts/pptx.js` 的 `sourceRow`、`evals/check.mjs`；`tests/evals.test.js`。 |
 | 專色一頁最多 2 處 | `scripts/pptx.js` 的 `pageFocusSlots`、`scripts/core.js` 的 `focusSlots`、`evals/check.mjs`；`tests/diagram.test.js`。 |
 | 圖解超過上限或標籤放不下就報錯，不縮字 | `scripts/core.js` 的概念圖解驗證、`scripts/diagram.js`；`tests/diagram.test.js`。 |

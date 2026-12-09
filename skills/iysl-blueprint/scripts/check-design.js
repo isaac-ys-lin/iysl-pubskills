@@ -67,7 +67,7 @@ export function apca(text, background) {
   return c > -0.1 ? 0 : (c + 0.027) * 100;
 }
 
-// Roles that may carry hue on a key-plate layer: the spot color, the opt-in category hues and the two signals.
+// Roles that may carry hue on a key-plate layer: the spot color, the category hues and the two signals.
 const CHROMATIC_ROLES = new Set(['focus', 'categorical', 'better', 'worse']);
 const NEUTRAL = 0.015;
 
@@ -178,6 +178,19 @@ export function checkDesign(design) {
     checks++;
     const [, fa, fb] = oklab(c.focus);
     if (Math.hypot(fa, fb) <= 0.05) failures.push(`color.focus ${c.focus} 幾乎沒有彩度：專色要和灰階一眼分得開。`);
+    // Category hues are quieter than the spot color and never read as it or as a better / worse signal:
+    // OKLab chroma 0.05–0.10, hue at least 40° from each of the three.
+    const hueOf = ([, a, b]) => (Math.atan2(b, a) * 180 / Math.PI + 360) % 360;
+    c.categorical.forEach((value, i) => {
+      const lab = oklab(value), chroma = Math.hypot(lab[1], lab[2]);
+      checks++;
+      if (chroma < 0.05 || chroma > 0.1) failures.push(`color.categorical[${i}] ${value} 的 OKLab 彩度 ${chroma.toFixed(3)} 不在 0.05–0.10：類別色要看得出是彩色，又比專色安靜。`);
+      for (const role of ['focus', 'better', 'worse']) {
+        checks++;
+        const turn = Math.abs(hueOf(lab) - hueOf(oklab(c[role]))), gap = Math.min(turn, 360 - turn);
+        if (gap < 40) failures.push(`color.categorical[${i}] ${value} 的色相離 color.${role} ${c[role]} 只有 ${gap.toFixed(0)}°（門檻 ≥ 40°）：類別色不能被看成專色或增減訊號。`);
+      }
+    });
     // APCA Lc on paper and on the wash tint, where the layer states thresholds: body text reads at a glance, the rest at 24 px and up.
     for (const [role, limit] of Object.entries(design.colorChecks?.apca ?? {})) {
       if (!c[role] || !Number.isFinite(limit)) { failFormat(`colorChecks.apca.${role}`, limit, '既有顏色角色與 Lc 門檻數字', '改成 text、textSecondary 或 focus 等角色'); continue; }

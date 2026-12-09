@@ -109,18 +109,18 @@ export function documentCategories(visuals) {
   return seen;
 }
 
-// Categories are told apart by gray steps and direct labels where the layer states color.series; a chart asks for hues with
-// "palette": "hue". Layers without color.series always use the hues.
-const palette = (hue) => (!hue && C.series) || C.categorical;
+// Categories are told apart by hue. Where the layer states color.series, a chart drawn for black-and-white print asks for
+// those gray steps with "palette": "ink"; "hue" is the default spelled out. Layers without color.series always use the hues.
+const palette = (ink) => (ink && C.series) || C.categorical;
 
-export function categoryLimit(hue) {
+export function categoryLimit(ink) {
   if (!Array.isArray(C.categorical) || C.categorical.length < 1) throw new Error('color.categorical 長度不足：至少需要 1 色');
   if (!Number.isInteger(tokens.categoryRules.maxCategorical) || tokens.categoryRules.maxCategorical < 1) throw new Error('categoryRules.maxCategorical 必須是至少 1 的整數');
-  return Math.min(tokens.categoryRules.maxCategorical, palette(hue).length);
+  return Math.min(tokens.categoryRules.maxCategorical, palette(ink).length);
 }
 
-export function categoryColors(names, { order, hue = false } = {}) {
-  const limit = categoryLimit(hue), swatches = palette(hue);
+export function categoryColors(names, { order, ink = false } = {}) {
+  const limit = categoryLimit(ink), swatches = palette(ink);
   const ranked = [...(order ?? []), ...names].filter((n, i, all) => n !== OTHER && all.indexOf(n) === i);
   const local = names.filter((n, i) => n !== OTHER && names.indexOf(n) === i).sort((a, b) => ranked.indexOf(a) - ranked.indexOf(b));
   const kept = local.slice(0, limit), folded = local.slice(limit);
@@ -398,8 +398,8 @@ function series(spec, m, opts, tickCount) {
   m.x = spec.x;
   m.axis = niceTicks(Math.min(0, ...all), Math.max(...all), tickCount);
   const single = spec.series.length === 1;
-  const cats = spec.focus || single || spec.kind === 'multiples' ? null : categoryColors(spec.series.map((s) => s.name), { order: opts.categoryOrder, hue: spec.palette === 'hue' });
-  if (cats?.folded.length) m.warnings.push(`沒有 focus 的系列超過 ${categoryLimit(spec.palette === 'hue')} 條，「${cats.folded.join('、')}」改用「其他」的灰`);
+  const cats = spec.focus || single || spec.kind === 'multiples' ? null : categoryColors(spec.series.map((s) => s.name), { order: opts.categoryOrder, ink: spec.palette === 'ink' });
+  if (cats?.folded.length) m.warnings.push(`沒有 focus 的系列超過 ${categoryLimit(spec.palette === 'ink')} 條，「${cats.folded.join('、')}」改用「其他」的灰`);
   if (spec.focus && !spec.series.some((s) => s.name === spec.focus)) m.warnings.push(`focus「${spec.focus}」不在資料裡`);
   m.series = spec.series.map((s) => {
     s.values.forEach((v, i) => v === null && m.missing.push(`${s.name}／${spec.x[i]}`));
@@ -462,8 +462,8 @@ KINDS.slope = (spec, m) => pairs(spec, m);
 KINDS.share = (spec, m, opts) => {
   need(Array.isArray(spec.categories) && spec.categories.length, `${spec.kind} 需要 categories`);
   need(Array.isArray(spec.rows) && spec.rows.length, `${spec.kind} 需要 rows`);
-  const { colors, folded } = categoryColors(spec.categories, { order: opts.categoryOrder, hue: spec.palette === 'hue' });
-  if (folded.length) m.warnings.push(`超過 ${categoryLimit(spec.palette === 'hue')} 類，「${folded.join('、')}」併入「其他」`);
+  const { colors, folded } = categoryColors(spec.categories, { order: opts.categoryOrder, ink: spec.palette === 'ink' });
+  if (folded.length) m.warnings.push(`超過 ${categoryLimit(spec.palette === 'ink')} 類，「${folded.join('、')}」併入「其他」`);
   const ranked = [...(opts.categoryOrder ?? []), ...spec.categories];
   const kept = spec.categories.filter((c) => c !== OTHER && colors.has(c)).sort((a, b) => ranked.indexOf(a) - ranked.indexOf(b));
   if (!kept.length) m.warnings.push('所有類別都被併入「其他」，這張圖沒有資訊');
@@ -738,8 +738,8 @@ KINDS.grouped = (spec, m, opts) => {
   need(new Set(spec.series.map((s) => s.name)).size === spec.series.length, 'grouped 的系列名稱不可重複');
   m.seriesRole = spec.seriesRole ?? 'ordered';
   m.x = spec.x;
-  const cats = m.seriesRole === 'categorical' ? categoryColors(spec.series.map((s) => s.name), { order: opts.categoryOrder, hue: spec.palette === 'hue' }) : null;
-  if (cats?.folded.length) m.warnings.push(`系列超過 ${categoryLimit(spec.palette === 'hue')} 色，「${cats.folded.join('、')}」改用灰色`);
+  const cats = m.seriesRole === 'categorical' ? categoryColors(spec.series.map((s) => s.name), { order: opts.categoryOrder, ink: spec.palette === 'ink' }) : null;
+  if (cats?.folded.length) m.warnings.push(`系列超過 ${categoryLimit(spec.palette === 'ink')} 色，「${cats.folded.join('、')}」改用灰色`);
   m.series = spec.series.map((s, j) => {
     need(typeof s.name === 'string' && Array.isArray(s.values) && s.values.length === m.x.length && s.values.every(numOrNull), `grouped 的系列「${s.name}」長度或數值不對`);
     s.values.forEach((v, i) => { if (v === null) m.missing.push(`${s.name}／${m.x[i]}`); });
@@ -812,8 +812,8 @@ KINDS.waffle = (spec, m, opts) => {
     m.warnings.push('類別缺值，無法計算完整的 100 格');
     return m;
   }
-  const { colors, folded } = categoryColors(spec.categories, { order: opts.categoryOrder, hue: spec.palette === 'hue' });
-  if (folded.length) m.warnings.push(`超過 ${categoryLimit(spec.palette === 'hue')} 類，「${folded.join('、')}」併入「其他」`);
+  const { colors, folded } = categoryColors(spec.categories, { order: opts.categoryOrder, ink: spec.palette === 'ink' });
+  if (folded.length) m.warnings.push(`超過 ${categoryLimit(spec.palette === 'ink')} 類，「${folded.join('、')}」併入「其他」`);
   const ranked = [...(opts.categoryOrder ?? []), ...spec.categories];
   const names = [...spec.categories.filter((c) => c !== OTHER && colors.has(c)).sort((a, b) => ranked.indexOf(a) - ranked.indexOf(b)), ...(colors.has(OTHER) ? [OTHER] : [])];
   const sums = new Map(names.map((name) => [name, 0]));
@@ -836,8 +836,8 @@ KINDS.mekko = (spec, m, opts) => {
   need(Array.isArray(spec.categories) && spec.categories.length && spec.categories.every((c) => typeof c === 'string'), 'mekko 需要 categories');
   need(new Set(spec.categories).size === spec.categories.length, 'mekko 的類別名稱不可重複');
   need(Array.isArray(spec.rows) && spec.rows.length, 'mekko 需要 rows');
-  const { colors, folded } = categoryColors(spec.categories, { order: opts.categoryOrder, hue: spec.palette === 'hue' });
-  if (folded.length) m.warnings.push(`超過 ${categoryLimit(spec.palette === 'hue')} 類，「${folded.join('、')}」併入「其他」`);
+  const { colors, folded } = categoryColors(spec.categories, { order: opts.categoryOrder, ink: spec.palette === 'ink' });
+  if (folded.length) m.warnings.push(`超過 ${categoryLimit(spec.palette === 'ink')} 類，「${folded.join('、')}」併入「其他」`);
   const ranked = [...(opts.categoryOrder ?? []), ...spec.categories];
   const names = [...spec.categories.filter((c) => c !== OTHER && colors.has(c)).sort((a, b) => ranked.indexOf(a) - ranked.indexOf(b)), ...(colors.has(OTHER) ? [OTHER] : [])];
   m.categories = names.map((name) => ({ name, color: colors.get(name) }));
@@ -898,8 +898,8 @@ KINDS.contrib = (spec, m, opts) => {
   need(new Set(spec.parts).size === spec.parts.length && !spec.parts.includes(OTHER), `contrib 的 parts 名稱不可重複，也不可用「${OTHER}」`);
   need(Array.isArray(spec.rows) && spec.rows.length, 'contrib 需要 rows');
   need(spec.net === undefined || typeof spec.net === 'boolean', 'contrib 的 net 只能是 true 或 false');
-  const cats = categoryColors(spec.parts, { order: opts.categoryOrder, hue: spec.palette === 'hue' });
-  if (cats.folded.length) m.warnings.push(`parts 超過 ${categoryLimit(spec.palette === 'hue')} 色，「${cats.folded.join('、')}」改用灰色`);
+  const cats = categoryColors(spec.parts, { order: opts.categoryOrder, ink: spec.palette === 'ink' });
+  if (cats.folded.length) m.warnings.push(`parts 超過 ${categoryLimit(spec.palette === 'ink')} 色，「${cats.folded.join('、')}」改用灰色`);
   m.parts = spec.parts.map((name) => {
     const color = cats.colors.get(name) ?? C.other;
     return { name, color, ink: textOn(color) };

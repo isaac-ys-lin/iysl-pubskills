@@ -1,7 +1,7 @@
 // How much of each page is printed in color, and by which plate: the structure (text, rules, boxes) apart from the charts.
 // node evals/ink-plates.mjs deck.pptx [--tokens layer.json] [--csv out.csv] [--manifest m.json] [--check]
 // Pages are drawn by evals/draft-render.mjs, so build the deck with native: false charts (evals/coverage.mjs --svg) to measure them.
-// A pixel counts as colored above OKLab chroma 0.03 and goes to the first role whose hue it is near:
+// A pixel counts as colored above OKLab chroma 0.03 and goes to the role whose hue is nearest, within 28°:
 // focus (the spot color), signal (better / worse), data (category hues), or other. A focus place is a group of
 // spot-color marks closer together than 1/32 of the page width, so a bar and its own label count once. --check exits 1
 // when the structure plate holds any color other than the spot color and the better / worse signal on a delta, or a
@@ -34,9 +34,10 @@ function measure(svg, roles, scale) {
       if (Math.hypot(lab[1], lab[2]) <= CHROMA) role = null;
       else {
         const h = hue(lab);
-        // Edge pixels blend toward paper and drift in hue, so a role claims its whole window in this order;
-        // a category hue that sits beside a signal hue is therefore counted as signal.
-        role = ['focus', 'signal', 'data'].find((name) => roles[name].some((v) => apart(h, v) <= HUE_WINDOW)) ?? 'other';
+        // Edge pixels blend toward paper and drift in hue, so a pixel goes to the role with the nearest hue inside the window.
+        let near = HUE_WINDOW;
+        role = 'other';
+        for (const name of ['focus', 'signal', 'data']) for (const v of roles[name]) if (apart(h, v) <= near && (apart(h, v) < near || role === 'other')) { near = apart(h, v); role = name; }
       }
       seen.set(key, role);
     }

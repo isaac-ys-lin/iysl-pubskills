@@ -133,7 +133,7 @@
 - 原生：`rank`、`line`、`slope`、`share`、`scatter`、`grouped`、`sharetrend`、`ordered` 是 PowerPoint 圖表，`table` 是 PowerPoint 表格。六種概念圖解使用原生文字和圖形，其餘為 SVG（附 PNG 後備）。原生圖可加 `native: false` 改用 SVG；散佈圖有 `refs`，或極小非零值會顯示成 0 時，也會自動改用 SVG 並提示。
 - 一張圖只有一個數值軸；`combo` 是上下對齊的兩張圖，各有自己的數值軸與單位，沒有雙軸圖。
 - **焦點額度**：預設層的專色一頁最多用 2 處，逐頁計算。圖表裡每個標了 `focus` 的標記算一處（`matrix` 的優先象限算一處），和同頁的建議方案、焦點欄、結論數字等合計。超過時建檔會警告，`check.mjs` 不通過。所以 `focus` 只留給標題點名的一兩個對象；名稱陣列給到三個以上通常代表該換一種圖，或把重點寫進標題。有些圖沒填 `focus` 也會自己強調一處（`histogram` 的最高組、`funnel` 轉換率最低的步驟、單一系列 `line` 的線尾標籤），同樣計入。同時強調好幾個標記的圖（`pareto` 的關鍵少數、`tornado` 的高情境）自動改用墨色，不佔額度。
-- `palette`：`"ink"`（預設）或 `"hue"`。預設層分辨類別靠灰階四階（墨、炭、石墨、銀）加直接標籤或圖例，印成黑白也分得出來；灰階加標籤仍不夠、非靠色相不可時，才在那一張圖加 `"palette": "hue"` 改用設計層的四個類別色相。只影響用類別色的圖：`share`、`sharetrend`、`waffle`、`mekko`、`contrib`、`seriesRole: "categorical"` 的 `grouped`、沒有 `focus` 的多系列 `line`。blue／clay 沒有灰階類別色，一律用色相。
+- `palette`：`"hue"`（預設）或 `"ink"`。預設層分辨類別用設計層的四個低彩度類別色（梅、赭、青、橄欖），色相避開專色的藍，所以藍色仍只代表結論；超過 4 類的併入灰色的「其他」。整份要印成黑白、或這張圖不想出現顏色時，加 `"palette": "ink"` 改用灰階四階（墨、炭、石墨、銀）加直接標籤或圖例。只影響用類別色的圖：`share`、`sharetrend`、`waffle`、`mekko`、`contrib`、`seriesRole: "categorical"` 的 `grouped`、沒有 `focus` 的多系列 `line`。單一系列、排行、有先後的資料本來就不用類別色。blue／clay 沒有灰階類別色，一律用色相。
 - 同名類別在整份文件盡量同色：文件中先出現的前 N 類固定色位（N 取 `categoryRules.maxCategorical` 與該調色盤長度的較小值，預設 4）；之後出現的類別借用該圖沒用到的顏色，所以同一色在不同圖可能代表不同類別，各圖圖例要清楚，產生器會提醒。單張圖的類別超過 N 時，排名較後的類別才併為「其他」（`share`、`sharetrend`、`waffle`、`mekko`）或改用「其他」的淺灰（無 `focus` 的多系列 `line`、`grouped`、`contrib`）；這通常代表該合併類別、分圖或改用 `focus`。
 
 獨立圖表預覽指令（從 skill 根目錄執行）：
@@ -170,7 +170,7 @@ node scripts/png.js out/rank.svg out/rank.png
 
 用於比較各項目在不同期間或情境的大小；每組並排，適合看同一項目的差距。
 
-- 欄位：`x: [項目, ...]`、`series: [{name, values: [...]}]`（2～4 個系列，每組數值長度等於 `x`）；選用 `seriesRole: "ordered" | "categorical"`，預設 `ordered`。有先後的期間用 ordered 深淺，互斥情境用 categorical：預設層取灰階四階，加 `"palette": "hue"` 才用色相。缺值用 `null`，0 是實測值。
+- 欄位：`x: [項目, ...]`、`series: [{name, values: [...]}]`（2～4 個系列，每組數值長度等於 `x`）；選用 `seriesRole: "ordered" | "categorical"`，預設 `ordered`。有先後的期間用 ordered 深淺，互斥情境用 categorical：預設層取類別色，加 `"palette": "ink"` 改用灰階四階。缺值用 `null`，0 是實測值。
 - 輸出：原生群組長條；可設 `native: false` 用 SVG。
 - 常見錯誤：將不同單位放在同一數值軸；把情境當成先後期間；把缺值補 0。系列超過四個時應分頁或換圖。
 - 最小範例：`{"kind":"grouped","x":["甲","乙"],"series":[{"name":"前期","values":[8,10]},{"name":"本期","values":[12,9]}]}`。完整檔：[examples/grouped.json](../examples/grouped.json)。
@@ -230,7 +230,7 @@ node scripts/png.js out/rank.svg out/rank.png
 
 - 欄位：`categories: [類別名稱, ...]`、`rows: [{label, values: [...]}]`；每列長度與 `categories` 相同，數字非負，允許 `null`。任一類別缺值就略去整列，避免把剩餘類別誤算成完整的 100%；SVG 與原生圖相同。
 - 輸出：原生圖表；原生「其他」為灰色實底，SVG 為斜線。
-- 常見錯誤：用比例長條推論總量；某類缺值時仍把其餘類當成 100%。有缺值的整列會略去並列明來源缺口；全 0 的列留空並警告。類別超過 4 類會合併，不能靠新增顏色保留所有類別；預設以灰階四階加段內標籤分辨，需要色相時加 `"palette": "hue"`。
+- 常見錯誤：用比例長條推論總量；某類缺值時仍把其餘類當成 100%。有缺值的整列會略去並列明來源缺口；全 0 的列留空並警告。類別超過 4 類會合併，不能靠新增顏色保留所有類別；預設以類別色加段內標籤分辨，要印成黑白時加 `"palette": "ink"`。
 - 最小範例：`{"kind":"share","categories":["甲","乙"],"rows":[{"label":"本期","values":[30,70]}]}`。完整檔：[examples/share.json](../examples/share.json)。
 
 ### 瀑布 `bridge`

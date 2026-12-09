@@ -52,7 +52,7 @@ test('工作藍延伸設計層採白底封面、白底墨黑章節與展示字�
 
 test('工作藍延伸色經過圖表、HTML 數表與 PowerPoint 原生輸出', async () => {
   const { color } = loadTokens();
-  assert.deepEqual(color.categorical, ['#D87879', '#1F99C7', '#83963A', '#B570AF']);
+  assert.deepEqual(color.categorical, ['#753C5E', '#B68852', '#2D8F9E', '#666723']);
   assert.deepEqual(color.ordered, ['#C4C4C4', '#959595', '#696969', '#3F3F3F', '#1A1A1A']);
   assert.deepEqual(color.series, ['#1A1A1A', '#3F3F3F', '#696969', '#959595']);
   // 「其他」 takes the next step down, so a folded series still shows on white paper.
@@ -60,12 +60,12 @@ test('工作藍延伸色經過圖表、HTML 數表與 PowerPoint 原生輸出', 
   const { tableRule, ...legacy } = color;
   assert.match(themeCss({ ...loadTokens(), color: legacy }), /--cp-table-rule: #1E3A7A;/);
 
-  // 類別預設用灰階 series；延伸色相要圖表自己寫 palette: hue。
-  const share = { kind: 'share', palette: 'hue', categories: ['甲', '乙', '丙', '丁'], rows: [{ label: '本期', values: [35, 25, 25, 15] }], source: '虛構資料' };
-  const { palette, ...plain } = share;
-  const plainSvg = render(plain).svg;
-  for (const gray of color.series) assert.match(plainSvg, new RegExp(`fill="${gray}"`));
-  for (const hue of color.categorical) assert.doesNotMatch(plainSvg, new RegExp(hue));
+  // 類別預設用延伸色相（寫 palette: hue 結果相同）；要黑白印刷的圖自己寫 palette: ink，改用灰階 series。
+  const share = { kind: 'share', categories: ['甲', '乙', '丙', '丁'], rows: [{ label: '本期', values: [35, 25, 25, 15] }], source: '虛構資料' };
+  assert.equal(render({ ...share, palette: 'hue' }).svg, render(share).svg);
+  const inkSvg = render({ ...share, palette: 'ink' }).svg;
+  for (const gray of color.series) assert.match(inkSvg, new RegExp(`fill="${gray}"`));
+  for (const hue of color.categorical) assert.doesNotMatch(inkSvg, new RegExp(hue));
   const table = {
     kind: 'table', columns: [{ name: '項目' }, { name: '變化', type: 'delta', better: 'lower' }],
     rows: [['甲', -2], ['乙', 3], ['丙', 0], ['丁', null]], emphasis: '甲', total: ['合計', 1],
@@ -73,8 +73,8 @@ test('工作藍延伸色經過圖表、HTML 數表與 PowerPoint 原生輸出', 
   const { html } = buildReport({ title: '配色', message: '比較', sections: [{ claim: '本期結果', blocks: [
     { type: 'chart', title: '四類比較', chart: share }, { ...table, type: 'table' },
   ] }] });
-  assert.match(html, /fill="#83963A"/);
-  assert.match(html, /fill="#B570AF"/);
+  assert.match(html, /fill="#2D8F9E"/);
+  assert.match(html, /fill="#666723"/);
   assert.match(html, /style="color:#015224">−2<\/td>/);
   assert.match(html, /style="color:#9D2324">＋3<\/td>/);
   assert.match(html, /style="color:#696969">±0<\/td>/);
@@ -92,6 +92,6 @@ test('工作藍延伸色經過圖表、HTML 數表與 PowerPoint 原生輸出', 
   assert.ok(nativeChart);
   const chart = await nativeChart.async('string');
   const slide = await zip.file('ppt/slides/slide2.xml').async('string');
-  for (const hex of ['83963A', 'B570AF']) assert.match(chart, new RegExp(`val="${hex}"`));
+  for (const hex of ['2D8F9E', '666723']) assert.match(chart, new RegExp(`val="${hex}"`));
   for (const hex of ['1E3A7A', '015224', '9D2324', 'F5F5F5']) assert.match(slide, new RegExp(`val="${hex}"`));
 });

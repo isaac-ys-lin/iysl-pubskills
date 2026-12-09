@@ -174,10 +174,11 @@ test('single-series line does not consume deck-wide categorical colours', async 
     const { zip } = await deck([
       evidence({ kind: 'line', x: ['前期', '本期'], series: [{ name: '總量', values: [1, 2] }], ...extra }),
       evidence(grouped),
+      evidence({ ...grouped, palette: 'ink' }),
       evidence({ ...grouped, palette: 'hue' }),
     ]);
-    // Categories take the first gray series steps by default, and the first hues when the chart asks for "palette": "hue".
-    for (const [n, swatches] of [[2, C.series], [3, C.categorical]]) {
+    // Categories take the first hues by default ("hue" spells the default out), and the first gray series steps when the chart asks for "palette": "ink".
+    for (const [n, swatches] of [[2, C.categorical], [3, C.series], [4, C.categorical]]) {
       const chart = await chartAt(zip, n);
       assert.deepEqual(nodes(chart.root, 'c:ser').map((s) => value(one(s, 'c:spPr'), 'a:srgbClr')), swatches.slice(0, 2).map(hex));
     }

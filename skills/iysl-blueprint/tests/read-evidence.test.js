@@ -58,13 +58,13 @@ async function slides(pages) {
 const rank = { kind: 'rank', rows: [{ label: '甲', value: 12 }, { label: '乙', value: 8 }] };
 const evidence = (extra) => ({ type: 'evidence', claim: '甲 12 件領先', sources, visual: rank, ...extra });
 
-test('閱讀版 evidence 右欄依序顯示 takeaway、points、note：takeaway 10 pt 粗體、points 10 pt', async () => {
+test('閱讀版 evidence 右欄依序顯示 takeaway、points、note：takeaway 用內文字級 14 pt 粗體（不小於註解）、points 10 pt', async () => {
   const points = ['甲的件數最多，領先乙約一半。', '乙仍在成長，差距可能縮小。', '兩者合計占全部案件的大宗。'];
   const page = evidence({ takeaway: '甲是目前最主要的來源。', points, note: '資料只含已結案件，未結案件不列入。' });
   const { warnings, boxes: [boxes] } = await slides([page]);
   assert.deepEqual(warnings, []);
   const takeaway = boxes.find((s) => s.text === page.takeaway);
-  assert.deepEqual([...new Set(takeaway.sizes)], [1000]);
+  assert.deepEqual([...new Set(takeaway.sizes)], [1400]);
   assert.ok(takeaway.bold, 'takeaway 粗體');
   const shown = points.map((p) => boxes.find((s) => s.text === p));
   for (const s of shown) assert.deepEqual([...new Set(s.sizes)], [1000]);

@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { calcAPCA } from 'apca-w3';
 import { checkDesign, apca } from '../scripts/check-design.js';
+import { documentCategories } from '../scripts/core.js';
 import { coverageStory } from '../evals/coverage.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -34,6 +35,10 @@ test('設計層自證：灰階具名、無彩、OKLab 明度等距、每階可�
   broken((d) => { d.color.text = d.color.focus; }, /color\.text .* 不在灰階上/);
   broken((d) => { d.color.ladder.charcoal = '#3F3F4F'; }, /彩度/);
   broken((d) => { d.color.focus = d.color.ladder.graphite; }, /幾乎沒有彩度/);
+  // 類別色：低彩度，色相避開專色藍與變好／變差的綠、紅。
+  broken((d) => { d.color.categorical[2] = '#1F99C7'; }, /categorical\[2\] #1F99C7 的 OKLab 彩度 .* 不在 0\.05–0\.10[\s\S]*離 color\.focus .* 只有 34°/);
+  broken((d) => { d.color.categorical[0] = '#B46A6A'; }, /categorical\[0\] #B46A6A 的色相離 color\.worse/);
+  broken((d) => { d.color.categorical[3] = '#5F7F5F'; }, /categorical\[3\] #5F7F5F 的色相離 color\.better/);
   broken((d) => { d.colorChecks.apca.textSecondary = 80; }, /APCA Lc/);
   broken((d) => { d.type.sub.px = 36; }, /type\.sub 36px 不在字級階梯上/);
   broken((d) => { d.read.type.source = 16; }, /read\.type\.source 16px/);
@@ -93,7 +98,7 @@ test('涵蓋簡報每一頁都過關：簡報與閱讀版，0 離格、每頁至
   }
 });
 
-test('涵蓋簡報分色：結構沒有專色與增減訊號以外的彩色，圖表沒有類別彩色，每頁焦點不超過額度', (t) => {
+test('涵蓋簡報分色：結構沒有專色與增減訊號以外的彩色，類別色只出現在分辨類別的圖，每頁焦點不超過額度', (t) => {
   const dir = temp(t);
   const { story, manifest } = coverageStory({ svg: true });
   writeFileSync(join(dir, 'svg.json'), JSON.stringify(story));
@@ -104,6 +109,10 @@ test('涵蓋簡報分色：結構沒有專色與增減訊號以外的彩色，�
   assert.equal(plates.status, 0, plates.stderr);
   const rows = readFileSync(join(dir, 'ink.csv'), 'utf8').trim().split('\n').slice(1).map((line) => line.split(','));
   assert.equal(rows.length, story.pages.length);
-  assert.ok(rows.every((r) => Number(r[4]) === 0 && Number(r[7]) === 0 && Number(r[8]) === 0), '結構裝飾色、圖表類別色、其他彩色都應為 0');
+  assert.ok(rows.every((r) => Number(r[4]) === 0 && Number(r[8]) === 0), '結構裝飾色、圖表裡色票以外的彩色都應為 0');
+  // 類別色只落在用類別分色的圖上：share、sharetrend、waffle、mekko、contrib、categorical 的 grouped、沒有 focus 的多系列 line。
+  const byCategory = story.pages.flatMap((page, i) => (documentCategories([page.visual]).length ? [i + 1] : []));
+  assert.ok(byCategory.length >= 5);
+  assert.deepEqual(rows.filter((r) => Number(r[7]) > 0).map((r) => Number(r[0])), byCategory);
   assert.ok(rows.some((r) => Number(r[9]) >= 1) && rows.every((r) => Number(r[9]) <= 2), '焦點處數應在 1 到 2 之間');
 });
