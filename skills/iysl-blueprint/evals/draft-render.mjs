@@ -13,6 +13,7 @@ import { pingFang } from '../scripts/png.js';
 
 const EMU = 6350;
 const CJK = /[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef\u3000-\u303f]/;
+const WORD = /[A-Za-z0-9.,%+\-/&'’]/, NO_START = /[，。、；：！？）」』】〉》％%,.;:!?)\]]/u, NO_END = /[（「『【〈《(\[]/u;
 const OFFICE = '/Applications/Microsoft PowerPoint.app/Contents/Resources/DFonts/';
 const FONTS = ['MSJH.ttf', 'MSJHBD.ttf', 'Cambria.ttc', 'Cambriab.ttf', 'mingliu.ttc', 'arial.ttf', 'arialbd.ttf'].map((f) => OFFICE + f).filter((f) => existsSync(f));
 const esc = (s) => String(s).replace(/&(?!amp;|lt;|gt;|quot;|apos;|#)/g, '&amp;').replace(/</g, '&lt;');
@@ -46,11 +47,21 @@ function drawText(body, f) {
     const width = f.w - indent;
     let line = [], used = 0;
     const lines = [];
+    // As PowerPoint breaks East Asian text: a Latin word or number stays whole, closing punctuation never starts a
+    // line and opening punctuation never ends one.
+    const units = [];
     for (const g of glyphs) {
-      if (g.br) { lines.push(line); line = []; used = 0; continue; }
-      const w = textWidth(g.ch, g.style.px) * (g.style.bold ? 1.04 : 1);
+      const last = units.at(-1)?.at(-1);
+      const joined = !g.br && last?.ch !== undefined
+        && ((WORD.test(g.ch) && WORD.test(last.ch)) || NO_START.test(g.ch) || NO_END.test(last.ch));
+      if (joined) units.at(-1).push(g); else units.push([g]);
+    }
+    for (const unit of units) {
+      if (unit[0].br) { lines.push(line); line = []; used = 0; continue; }
+      const sized = unit.map((g) => ({ ...g, w: textWidth(g.ch, g.style.px) * (g.style.bold ? 1.04 : 1) }));
+      const w = sized.reduce((sum, g) => sum + g.w, 0);
       if (!noWrap && line.length && used + w > width + 0.5) { lines.push(line); line = []; used = 0; }
-      line.push({ ...g, w }); used += w;
+      line.push(...sized); used += w;
     }
     lines.push(line);
     lines.forEach((l, i) => {
