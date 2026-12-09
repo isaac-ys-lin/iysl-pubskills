@@ -102,7 +102,8 @@ export function tickText(axis, t, suffix = '') {
 export function documentCategories(visuals) {
   const seen = [];
   for (const v of visuals) {
-    if (!v?.kind) continue;
+    // A chart drawn in the gray steps tells its categories apart by lightness and labels, so it holds no hue slot.
+    if (!v?.kind || (v.palette === 'ink' && C.series)) continue;
     const names = ['share', 'sharetrend', 'waffle', 'mekko'].includes(v.kind) ? v.categories
       : v.kind === 'contrib' ? v.parts
       : v.kind === 'grouped' && v.seriesRole === 'categorical' || v.kind === 'line' && !v.focus && v.series.length > 1 ? v.series.map((s) => s.name) : [];
@@ -123,7 +124,8 @@ export function categoryLimit(ink) {
 
 export function categoryColors(names, { order, ink = false } = {}) {
   const limit = categoryLimit(ink), swatches = palette(ink);
-  const ranked = [...(order ?? []), ...names].filter((n, i, all) => n !== OTHER && all.indexOf(n) === i);
+  // Gray steps run in the chart's own order; only hues are shared across the document.
+  const ranked = [...((ink && C.series ? null : order) ?? []), ...names].filter((n, i, all) => n !== OTHER && all.indexOf(n) === i);
   const local = names.filter((n, i) => n !== OTHER && names.indexOf(n) === i).sort((a, b) => ranked.indexOf(a) - ranked.indexOf(b));
   const kept = local.slice(0, limit), folded = local.slice(limit);
   const colors = new Map(), used = new Set(), borrowed = [];

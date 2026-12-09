@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { calcAPCA } from 'apca-w3';
 import { checkDesign, apca } from '../scripts/check-design.js';
-import { documentCategories } from '../scripts/core.js';
+import { documentCategories, categoryColors } from '../scripts/core.js';
 import { coverageStory } from '../evals/coverage.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -92,6 +92,18 @@ test('涵蓋簡報每一頁都過關：簡報與閱讀版，0 離格、每頁至
     assert.match(audit.stdout, new RegExp(`通過：${story.pages.length} 頁`));
     assert.ok(story.pages.length >= 73);
   }
+});
+
+test('灰階圖不佔類別色位：之後的類別圖從第一個類別色取起，灰階圖的灰依自己的順序', () => {
+  const layer = work();
+  const share = (categories, extra = {}) => ({ kind: 'share', categories, rows: [{ label: '甲', values: categories.map(() => 1) }], ...extra });
+  const visuals = [share(['睡眠', '工作', '家務'], { palette: 'ink' }), share(['獨處', '伴侶'])];
+  const order = documentCategories(visuals);
+  assert.deepEqual(order, ['獨處', '伴侶']);
+  assert.deepEqual([...categoryColors(['獨處', '伴侶'], { order }).colors.values()], layer.color.categorical.slice(0, 2));
+  assert.deepEqual([...categoryColors(['睡眠', '工作', '家務'], { order, ink: true }).colors.values()], layer.color.series.slice(0, 3));
+  // 沒寫 palette 或寫 hue 的圖照舊佔位。
+  assert.deepEqual(documentCategories([share(['睡眠'], { palette: 'hue' }), share(['獨處'])]), ['睡眠', '獨處']);
 });
 
 test('涵蓋簡報分色：結構沒有專色與增減訊號以外的彩色，類別色只出現在分辨類別的圖，每頁焦點不超過額度', (t) => {
