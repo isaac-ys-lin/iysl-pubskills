@@ -35,6 +35,27 @@ test('native line chart reserves room right of the last point for its end label'
   assert.ok((1 - lastX) * areaW >= textWidth('完成報名 510', CHART), `right of the last point: ${((1 - lastX) * areaW).toFixed(0)} px`);
 });
 
+// The real PowerPoint render put "獨處 8.0" on the end of its own line and printed "伴侶 3.8" in the line's light lilac.
+test('原生折線圖的線尾標籤往右讓開線尾；類別線的標籤用墨色，焦點線的標籤仍用專色', async () => {
+  const hex = (c) => c.replace('#', '');
+  const ends = async (visual) => {
+    const { zip } = await deck([page(visual)]);
+    const chart = await zip.file(/^ppt\/charts\/chart\d+\.xml$/)[0].async('string');
+    return [...chart.matchAll(/<c:dLbl>[\s\S]*?<\/c:dLbl>/g)].map((l) => l[0]).filter((l) => /<c:showSerName val="1"\/>/.test(l));
+  };
+  const byCategory = await ends(tied);
+  assert.equal(byCategory.length, 2);
+  for (const label of byCategory) {
+    const dx = Number(label.match(/<c:manualLayout><c:x val="([^"]+)"\/><c:y val="0"\/>/)?.[1]);
+    assert.ok(dx * T.chartArea.evidence.width >= CHART * 0.3, `線尾標籤沒有往右移：${dx}`);
+    assert.ok(label.includes(`<a:srgbClr val="${hex(C.text)}"/>`), '類別線的標籤應為墨色');
+    for (const hue of C.categorical) if (hue !== C.text) assert.ok(!label.includes(`val="${hex(hue)}"`), `標籤不該用類別色 ${hue}`);
+  }
+  const [focused] = await ends(growth);
+  assert.ok(focused.includes(`<a:srgbClr val="${hex(C.focus)}"/>`), '焦點線的標籤仍用專色');
+  assert.match(focused, /<c:manualLayout><c:x val="0\.\d+"\/>/);
+});
+
 test('native line chart warns when labels collide with each other or with a line, and not on a clean chart', async () => {
   const { warnings } = await deck([page(tied), page(crossed), page(growth)]);
   assert.equal(warnings.length, 2, warnings.join('\n'));

@@ -337,6 +337,7 @@ function nativeChart(slide, m, area, ctx) {
       lineDataSymbol: m.kind === 'slope' ? 'circle' : 'none' });
     if (m.kind === 'line') {
       const g = lineGeometry(m, area);
+      if (PLATE) m.endLabelDx = (LINE_LABEL.gap + LINE_LABEL.pad) / area.w;
       if (g.fits) {
         opts.layout = { x: g.x / area.w, y: g.y / area.h, w: g.w / area.w, h: g.h / area.h };
         for (const w of lineLabelClashes(m, area, g)) ctx.warn(`第 ${ctx.n} 頁折線圖${w}；改完重跑並看預覽。`);
@@ -1709,10 +1710,10 @@ function labelNudges(m, lo, hi, chartH) {
 
 // fill: a label box in the chart background, so a gridline under a bar-end label stops at the label instead of crossing
 // its text. Line and slope labels stay clear, or the box would hide part of a line.
-function pointLabel(i, { color = C.text, bold = false, name = false, category = false, value = true, pos = 'r', label, formatCode, dy = 0, fill } = {}) {
+function pointLabel(i, { color = C.text, bold = false, name = false, category = false, value = true, pos = 'r', label, formatCode, dx = 0, dy = 0, fill } = {}) {
   const tx = label === undefined ? '' : `<c:tx><c:rich>${labelStyle(color, bold).replace('</a:p>', () => `<a:r><a:t>${xml(label)}</a:t></a:r></a:p>`)}</c:rich></c:tx>`;
   const numFmt = formatCode === undefined ? '' : `<c:numFmt formatCode="${xml(formatCode)}" sourceLinked="0"/>`;
-  const layout = dy ? `<c:layout><c:manualLayout><c:x val="0"/><c:y val="${dy.toFixed(4)}"/></c:manualLayout></c:layout>` : '';
+  const layout = dx || dy ? `<c:layout><c:manualLayout><c:x val="${dx ? dx.toFixed(4) : 0}"/><c:y val="${dy ? dy.toFixed(4) : 0}"/></c:manualLayout></c:layout>` : '';
   const box = fill === undefined ? '' : `<c:spPr><a:solidFill><a:srgbClr val="${hex(fill)}"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr>`;
   return `<c:dLbl><c:idx val="${i}"/>${layout}${tx}${numFmt}${box}<c:txPr>${labelStyle(color, bold)}</c:txPr><c:dLblPos val="${pos}"/>`
     + `<c:showLegendKey val="0"/><c:showVal val="${value ? 1 : 0}"/><c:showCatName val="${category ? 1 : 0}"/><c:showSerName val="${name ? 1 : 0}"/>`
@@ -1754,7 +1755,9 @@ function patchChart(s, m) {
         const width = Math.round(pt(row.width) * 12700);
         ser = ser.replace(/(<c:spPr>[^]*?<a:ln w=")\d+/, (_, prefix) => `${prefix}${width}`);
       }
-      if (row.last >= 0) labels += pointLabel(row.last, { color: row.color, bold: row.focus, name: true, formatCode });
+      // PowerPoint starts a "right" label on the point itself, over the end of the line. A key-plate layer moves it right by
+      // the gap and padding lineGeometry already reserved, and prints a category line's label in ink: a light hue cannot carry text.
+      if (row.last >= 0) labels += pointLabel(row.last, { color: m.byCategory ? C.text : row.color, bold: row.focus, name: true, formatCode, dx: m.endLabelDx ?? 0 });
       if (row.peak >= 0) labels += pointLabel(row.peak, { color: row.color, bold: true, pos: 't', formatCode });
     } else if (m.kind === 'slope') {
       const stressed = m.rows[i].focus;

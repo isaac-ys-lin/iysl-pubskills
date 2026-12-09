@@ -734,7 +734,7 @@ test('slope: gray series, ordered point markers, dynamic endpoint labels in OOXM
       assert.equal(nodes(label, 'c:tx').length, 0);
       assert.ok(enabled(label, 'c:showVal'));
       assert.equal(enabled(label, 'c:showSerName'), labelIndex(label) === 0);
-      const order = ['c:idx', 'c:numFmt', 'c:spPr', 'c:txPr', 'c:dLblPos', 'c:showLegendKey', 'c:showVal', 'c:showCatName', 'c:showSerName', 'c:showPercent', 'c:showBubbleSize', 'c:separator'];
+      const order = ['c:idx', 'c:layout', 'c:numFmt', 'c:spPr', 'c:txPr', 'c:dLblPos', 'c:showLegendKey', 'c:showVal', 'c:showCatName', 'c:showSerName', 'c:showPercent', 'c:showBubbleSize', 'c:separator'];
       const actual = label.children.map((c) => order.indexOf(c.name));
       assert.ok(actual.every((n) => n >= 0));
       assert.deepEqual(actual, [...actual].sort((a, b) => a - b));
@@ -962,9 +962,10 @@ test('every numeric point label has its own number format in OOXML order', async
       assert.equal(formats.length, 1, `${spec.kind}: point ${labelIndex(label)} needs its own format`);
       assert.equal(formats[0].attrs.formatCode, `${n};−${n};0${unit}`);
       assert.equal(formats[0].attrs.sourceLinked, '0');
-      // Bar-end labels add a background box (c:spPr), which the schema places between numFmt and txPr.
-      const names = label.children.map((c) => c.name), box = names.includes('c:spPr') ? ['c:spPr'] : [];
-      assert.deepEqual(names.slice(0, 3 + box.length), ['c:idx', 'c:numFmt', ...box, 'c:txPr']);
+      // Bar-end labels add a background box (c:spPr), which the schema places between numFmt and txPr; a line's end label
+      // moved clear of its line adds an offset (c:layout), which the schema places right after idx.
+      const names = label.children.map((c) => c.name), box = names.includes('c:spPr') ? ['c:spPr'] : [], moved = names.includes('c:layout') ? ['c:layout'] : [];
+      assert.deepEqual(names.slice(0, 3 + box.length + moved.length), ['c:idx', ...moved, 'c:numFmt', ...box, 'c:txPr']);
       assert.equal(children(label, 'c:tx').length, 0, 'numeric labels remain linked to data');
     }
   }

@@ -424,6 +424,8 @@ function series(spec, m, opts, tickCount) {
   const cats = spec.focus || single || spec.kind === 'multiples' ? null : categoryColors(spec.series.map((s) => s.name), { order: opts.categoryOrder, ink: spec.palette === 'ink' });
   if (cats?.folded.length) m.warnings.push(`沒有 focus 的系列超過 ${categoryLimit(spec.palette === 'ink')} 條，「${cats.folded.join('、')}」改用「其他」的灰`);
   if (spec.focus && !spec.series.some((s) => s.name === spec.focus)) m.warnings.push(`focus「${spec.focus}」不在資料裡`);
+  // Lines told apart by category color: their labels are the only key, so a key-plate layer prints them in ink.
+  if (cats && PLATE) m.byCategory = true;
   m.series = spec.series.map((s) => {
     s.values.forEach((v, i) => v === null && m.missing.push(`${s.name}／${spec.x[i]}`));
     const focus = spec.focus ? s.name === spec.focus : single;
