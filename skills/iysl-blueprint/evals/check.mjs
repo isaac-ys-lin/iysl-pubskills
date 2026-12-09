@@ -263,7 +263,8 @@ export async function check(story, script, { baseDir = '.' } = {}) {
     warnings.push(`概念圖佔 ${contentPages} 頁內容頁中的 ${conceptPages} 頁，超過三分之一：逐頁核對，一句話或一張表能說清楚的改回 statement、list 或 table。`);
   }
   const result = await build(story);
-  const stamped = result.warnings.filter((w) => /處焦點，上限/.test(w));
+  // The two page budgets the engine counts while it writes: places stressed with the spot color, and type sizes.
+  const stamped = result.warnings.filter((w) => /處焦點，上限|種字級（.*上限/.test(w));
   if (stamped.length) throw new Error(stamped.join(' '));
   return { ...result, warnings: [...result.warnings, ...warnings], pages: story.pages.length };
 }

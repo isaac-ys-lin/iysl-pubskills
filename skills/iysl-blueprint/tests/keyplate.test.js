@@ -10,6 +10,9 @@ import { spawnSync } from 'node:child_process';
 import { calcAPCA } from 'apca-w3';
 import { checkDesign, apca } from '../scripts/check-design.js';
 import { documentCategories, categoryColors } from '../scripts/core.js';
+import { build } from '../scripts/pptx.js';
+import { auditDeck } from '../evals/page-audit.mjs';
+import { loadTokens } from '../scripts/tokens.js';
 import { coverageStory } from '../evals/coverage.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -92,6 +95,30 @@ test('涵蓋簡報每一頁都過關：簡報與閱讀版，0 離格、每頁至
     assert.match(audit.stdout, new RegExp(`通過：${story.pages.length} 頁`));
     assert.ok(story.pages.length >= 73);
   }
+});
+
+test('字級與焦點在建檔當下就數：每頁記下的字級和事後稽核讀到的一樣；超過額度建檔警告、check.mjs 不通過', async (t) => {
+  const dir = temp(t);
+  const { story } = coverageStory();
+  const { buffer, measured, warnings } = await build(story, { baseDir: root });
+  writeFileSync(join(dir, 'deck.pptx'), buffer);
+  const audit = await auditDeck(join(dir, 'deck.pptx'), loadTokens(), { story });
+  assert.equal(measured.length, story.pages.length);
+  assert.deepEqual(measured.map((p) => p.sizes), audit.map((p) => p.sizes));
+  const layer = work();
+  assert.ok(measured.every((p) => p.sizes.length <= layer.budget.sizesPerPage && p.focus <= layer.budget.focusPerPage));
+  assert.ok(measured.some((p) => p.focus >= 1), '涵蓋簡報至少有一頁用到焦點');
+  assert.deepEqual(warnings.filter((w) => /種字級|處焦點/.test(w)), []);
+  // 把額度調到 1 種：建檔照樣完成但逐頁警告，驗收器把它當成不通過。
+  layer.budget.sizesPerPage = 1;
+  writeFileSync(join(dir, 'tight.json'), JSON.stringify(layer));
+  const env = { BLUEPRINT_TOKENS: join(dir, 'tight.json') };
+  const made = node(['scripts/pptx.js', 'examples/story.json', join(dir, 'tight.pptx')], env);
+  assert.equal(made.status, 0, made.stderr);
+  assert.match(made.stdout + made.stderr, /第 \d+ 頁用了 \d+ 種字級（[\d.、]+ px），上限 1 種/);
+  const checked = node(['evals/check.mjs', 'examples/story.json', 'evals/fixtures/example-script.md'], env);
+  assert.notEqual(checked.status, 0);
+  assert.match(checked.stdout + checked.stderr, /種字級/);
 });
 
 test('灰階圖不佔類別色位：之後的類別圖從第一個類別色取起，灰階圖的灰依自己的順序', () => {

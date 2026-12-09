@@ -23,6 +23,7 @@ const M = T.margin;
 const LABEL = T.type.label.px;
 // Read decks set chart text and the source row smaller than labels; other layers fall back to the label size.
 const CHART = (T.type.chart ?? T.type.label).px, SOURCE = (T.type.source ?? T.type.label).px;
+const SIZE_BUDGET = T.budget?.sizesPerPage ?? Infinity;
 const DIAGRAM_SIZES = [...new Set([Math.max(T.type.body.px, CHART), CHART])];
 const LH = 1.45;
 // Cells of prose (compare values, closing actions) read as sentences; a layer may set them apart from data-table cells.
@@ -503,6 +504,34 @@ function snapToGrid(slide) {
   }
   const addChart = slide.addChart.bind(slide);
   slide.addChart = (type, data, opts) => addChart(type, data, snap(opts, near));
+}
+
+// Every type size a page draws, in design px, noted as it is written: text boxes and their runs, table cells, a native
+// chart's labels, and the text inside an embedded SVG at the scale it is drawn. A layer that states budget.sizesPerPage
+// has the build itself report a page over the budget.
+function recordSizes(slide, sizes) {
+  const px = (points) => Math.round(points * T.slide.pxPerPt * 10) / 10;
+  const note = (options, fallback) => { const size = options?.fontSize ?? fallback?.fontSize; if (typeof size === 'number') sizes.add(px(size)); };
+  const shown = (str) => String(str ?? '').trim() !== '';
+  const addText = slide.addText.bind(slide), addTable = slide.addTable.bind(slide), addChart = slide.addChart.bind(slide), addImage = slide.addImage.bind(slide);
+  slide.addText = (content, opts) => {
+    if (Array.isArray(content)) { for (const r of content) if (shown(r.text)) note(r.options, opts); } else if (shown(content)) note(opts);
+    return addText(content, opts);
+  };
+  slide.addTable = (rows, opts) => {
+    for (const row of rows) for (const cell of row) if (shown(cell?.text ?? cell)) note(cell?.options, opts);
+    return addTable(rows, opts);
+  };
+  slide.addChart = (type, data, opts) => { sizes.add(CHART); return addChart(type, data, opts); };
+  slide.addImage = (opts) => {
+    const svg = /^data:image\/svg\+xml;base64,(.*)$/.exec(opts?.data ?? '')?.[1];
+    if (svg) {
+      const part = Buffer.from(svg, 'base64').toString('utf8'), width = Number(/\bwidth="([\d.]+)"/.exec(part.slice(0, 400))?.[1]);
+      const scale = width && typeof opts.w === 'number' ? opts.w * T.slide.pxPerIn / width : 1;
+      for (const m of part.matchAll(/font-size="([\d.]+)"/g)) sizes.add(Math.round(Number(m[1]) * scale * 10) / 10);
+    }
+    return addImage(opts);
+  };
 }
 
 // Places a page stresses with the spot color: the stamp works because there are at most a couple of them.
@@ -1622,6 +1651,8 @@ export async function build(story, { baseDir = '.', omitNotes = false } = {}) {
   }
   const warnings = [];
   const charts = [];
+  // What each page was built with: its layout, how many places it stresses and the type sizes it draws.
+  const measured = [];
   const pres = new PptxGenJS();
   pres.defineLayout({ name: ENV, width: T.slide.widthIn, height: T.slide.heightIn });
   pres.layout = ENV;
@@ -1640,6 +1671,8 @@ export async function build(story, { baseDir = '.', omitNotes = false } = {}) {
     const slide = pres.addSlide();
     slide.background = { color: hex(C.onDark[0]) };
     const ctx = { story, page, n: i + 1, total: story.pages.length, sections, categoryOrder, charts, missing: [], step: null, warn: (w) => warnings.push(w) };
+    const sizes = new Set();
+    recordSizes(slide, sizes);
     if (T.slide.gridPx) snapToGrid(slide);
     if (page.build) nameBuildSteps(slide, ctx);
     if (page.type === 'numbers' || page.type === 'summary' || page.type === 'columns') ctx.missing.push(...page.visual.items.filter((it) => !emptyCell(it) && it.value === null).map((it) => it.label ?? it.heading));
@@ -1655,10 +1688,12 @@ export async function build(story, { baseDir = '.', omitNotes = false } = {}) {
     fn(slide, ctx);
     const stressed = pageFocusSlots(page, ctx);
     if (stressed > FOCUS_BUDGET) warnings.push(`第 ${i + 1} 頁有 ${stressed} 處焦點，上限 ${FOCUS_BUDGET} 處：專色只留給這一頁最該看的一兩處，其餘改回墨色或拆頁。`);
+    if (sizes.size > SIZE_BUDGET) warnings.push(`第 ${i + 1} 頁用了 ${sizes.size} 種字級（${[...sizes].sort((x, y) => y - x).join('、')} px），上限 ${SIZE_BUDGET} 種：字級由版型決定，把這一頁的元件拆到兩頁，或換成元件較少的版型。`);
+    measured.push({ type: page.type, focus: stressed, sizes: [...sizes].sort((x, y) => y - x) });
     if (!omitNotes && page.notes) slide.addNotes([page.notes].flat().join('\n'));
   });
   const buf = await pres.write({ outputType: 'nodebuffer' });
-  return { buffer: await finish(buf, story, charts, { omitNotes }), warnings };
+  return { buffer: await finish(buf, story, charts, { omitNotes }), warnings, measured };
 }
 
 // wrap="none": PowerPoint otherwise wraps a data label wider than its own limit (a bar-end "名稱 900" broke after the
