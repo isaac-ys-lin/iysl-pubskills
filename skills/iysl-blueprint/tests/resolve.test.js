@@ -48,6 +48,7 @@ test('右欄只有兩三行又沒有 metric、points 時改放圖下；內容夠
   assert.equal(one(evidence({ points: ['獨處增加', '同事減少'] })).story.pages[0].side, undefined);
   assert.equal(one(evidence({ note: '這一段說明寫得很長，'.repeat(8) })).story.pages[0].side, undefined);
   assert.equal(one(evidence({ note: undefined })).story.pages[0].side, undefined, '沒有右欄就沒有東西要搬');
+  assert.equal(one(evidence({ build: true })).story.pages[0].side, undefined, '逐項進場的頁保留右欄');
 });
 
 test('結論數字旁的圖若類別用到深藍，改成灰階；沒有結論數字就維持類別色', () => {
@@ -118,6 +119,15 @@ test('只在預設層生效：blue、clay 不改故事、不印落版表；閱�
     assert.doesNotMatch(made.stdout, /落版表/);
   }
   assert.deepEqual(JSON.parse(run({ BLUEPRINT_MODE: 'read' }).stdout), { same: false, rows: 1, side: null, focus: '獨處' });
+  // 格式不對的稿子仍先得到修正說明，不印落版表、也不丟出程式錯誤。
+  for (const [name, bad, message] of [['empty', {}, /pages 格式不正確/], ['no-claim', story({ ...evidence(), claim: undefined }), /claim/]]) {
+    writeFileSync(join(dir, `${name}.json`), JSON.stringify(bad));
+    const failed = spawnSync(process.execPath, ['scripts/pptx.js', join(dir, `${name}.json`), join(dir, `${name}.pptx`)], { cwd: root, encoding: 'utf8' });
+    assert.equal(failed.status, 1, name);
+    assert.match(failed.stderr, message, name);
+    assert.doesNotMatch(failed.stderr, /Cannot read|TypeError/, name);
+    assert.doesNotMatch(failed.stdout, /落版表/, name);
+  }
   const work = spawnSync(process.execPath, ['scripts/pptx.js', join(dir, 'story.json'), join(dir, 'work.pptx')], { cwd: root, encoding: 'utf8' });
   assert.equal(work.status, 0, work.stderr);
   assert.match(work.stdout, /^落版表[\s\S]*\n1｜evidence／line｜圖上「獨處」[\s\S]*已輸出/);

@@ -26,8 +26,9 @@ export function resolveDefaults(story) {
       rules[i].push(`標題點名「${named[0]}」，圖上設為焦點`);
     }
     // A right column of two or three lines leaves the page half empty: the chart takes the full width, the lines go under it.
+    // A page that reveals its column one click at a time keeps the column: the author asked for those steps.
     const side = [page.takeaway, page.note].filter(Boolean);
-    if (MODE !== 'read' && page.side === undefined && !page.metric && !page.points?.length && side.length
+    if (MODE !== 'read' && page.side === undefined && !page.build && !page.metric && !page.points?.length && side.length
       && side.reduce((n, str) => n + linesAt(str, SIDE), 0) <= 3 && side.every((str) => linesAt(str, FULL) === 1)) {
       out = { ...out, side: 'below' };
       rules[i].push('右欄只有兩三行，改放圖下、圖表全寬');

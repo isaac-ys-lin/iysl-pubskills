@@ -2047,6 +2047,7 @@ if (isMain(import.meta.url)) {
     const story = JSON.parse(readFileSync(input, 'utf8'));
     if (rerunForMode(story)) process.exit();
     const baseDir = dirname(input);
+    validateStory(story);
     const table = layoutTable(resolveDefaults(story));
     if (table) console.log(table);
     const { buffer, warnings } = await build(story, { baseDir });
