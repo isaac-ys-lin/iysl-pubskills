@@ -55,7 +55,8 @@ test('右欄只有兩三行又沒有 metric、points 時改放圖下；內容夠
 test('彩色比例圖不搬右欄：色塊拉成全寬會搶過結論；灰階或作者寫明 side 時照辦', () => {
   const thin = (visual, extra) => ({ type: 'evidence', claim: '兩國的一天結構相似', visual, note: '差異在工作。', sources, ...extra });
   const mekko = { kind: 'mekko', categories: ['工作', '家務'], columns: [{ label: '甲國', values: [4, 3] }, { label: '乙國', values: [6, 2] }] };
-  for (const visual of [share, { ...share, kind: 'sharetrend', x: ['甲國', '乙國'], rows: undefined, series: share.categories.map((name, i) => ({ name, values: [share.rows[0].values[i], share.rows[1].values[i]] })) }, mekko]) {
+  for (const visual of [share, { ...share, kind: 'sharetrend', x: ['甲國', '乙國'], rows: undefined, series: share.categories.map((name, i) => ({ name, values: [share.rows[0].values[i], share.rows[1].values[i]] })) }, mekko,
+    { kind: 'waffle', categories: ['工作', '家務'], values: [62, 38] }]) {
     const { story: out, rows } = one(thin(visual));
     assert.equal(out.pages[0].side, undefined, `${visual.kind} 保留右欄`);
     assert.deepEqual(rows[0].rules, []);
