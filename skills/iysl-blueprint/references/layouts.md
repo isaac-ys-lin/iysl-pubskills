@@ -28,7 +28,7 @@
 | 規則 | 什麼時候套 | 不要時怎麼寫 |
 |---|---|---|
 | 替圖設 `focus` | `evidence` 的 `rank`、`line`、`slope` 沒寫 `focus`，而且 `claim` 只點名圖上一個名稱（逐字相同） | 自己寫 `focus`，或 `"resolve": false` |
-| 右欄改放圖下 | 現場版 `evidence` 沒有 `metric`、`points`、`build`，`takeaway` 加 `note` 在右欄估算不超過 3 行、放到全寬各自一行放得下 | `"side": "right"` |
+| 右欄改放圖下 | 現場版 `evidence` 沒有 `metric`、`points`、`build`，`takeaway` 加 `note` 在右欄估算不超過 3 行、放到全寬各自一行放得下。彩色比例圖（`share`、`sharetrend`、`waffle`、`mekko`，沒寫 `"palette": "ink"`）不搬：色塊拉成全寬會搶過結論 | `"side": "right"`；彩色比例圖要全寬時自己寫 `"side": "below"` |
 | 圖改灰階 | `evidence` 有 `metric`（結論數字用專色），而圖的類別色用到和專色相同的深藍 | 自己寫 `palette` |
 | 差額用墨色 | 會畫增減的圖沒寫 `better`（這是設計層預設，落版表只是列出來） | 寫 `better` |
 

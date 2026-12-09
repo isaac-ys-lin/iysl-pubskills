@@ -51,6 +51,20 @@ test('右欄只有兩三行又沒有 metric、points 時改放圖下；內容夠
   assert.equal(one(evidence({ build: true })).story.pages[0].side, undefined, '逐項進場的頁保留右欄');
 });
 
+// The real render of the time-use deck: four category colors stretched across the page outweighed the claim.
+test('彩色比例圖不搬右欄：色塊拉成全寬會搶過結論；灰階或作者寫明 side 時照辦', () => {
+  const thin = (visual, extra) => ({ type: 'evidence', claim: '兩國的一天結構相似', visual, note: '差異在工作。', sources, ...extra });
+  const mekko = { kind: 'mekko', categories: ['工作', '家務'], columns: [{ label: '甲國', values: [4, 3] }, { label: '乙國', values: [6, 2] }] };
+  for (const visual of [share, { ...share, kind: 'sharetrend', x: ['甲國', '乙國'], rows: undefined, series: share.categories.map((name, i) => ({ name, values: [share.rows[0].values[i], share.rows[1].values[i]] })) }, mekko]) {
+    const { story: out, rows } = one(thin(visual));
+    assert.equal(out.pages[0].side, undefined, `${visual.kind} 保留右欄`);
+    assert.deepEqual(rows[0].rules, []);
+  }
+  assert.equal(one(thin({ ...share, palette: 'ink' })).story.pages[0].side, 'below', '灰階比例圖沒有色塊，可以全寬');
+  assert.equal(one(thin(share, { side: 'below' })).story.pages[0].side, 'below', '作者寫了就照用');
+  assert.equal(one(thin(line)).story.pages[0].side, 'below');
+});
+
 test('結論數字旁的圖若類別用到深藍，改成灰階；沒有結論數字就維持類別色', () => {
   assert.equal(T.color.categorical.at(-1), C.focus);
   const withMetric = one(evidence({ claim: '休閒占四分之一', visual: share, metric: { label: '休閒', value: 25, unit: '%' } }));
