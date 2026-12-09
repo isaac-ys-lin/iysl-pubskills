@@ -143,6 +143,15 @@ export function categoryColors(names, { order, ink = false } = {}) {
   return { colors, folded, borrowed };
 }
 
+// Proportion charts past the palette. Which categories to merge, and what to call them, is the author's call: a key-plate
+// layer stops instead of folding the rest into 其他 on its own. Earlier layers still fold and say so.
+function foldNotice(spec, folded, m) {
+  if (!folded.length) return;
+  const limit = categoryLimit(spec.palette === 'ink');
+  need(!PLATE, `${spec.kind} 的類別超過 ${limit} 類（「${OTHER}」不計）：請在資料裡把「${folded.join('、')}」自行合併並命名（例如「${OTHER}」），或改用能列出全部類別的圖（rank、table）。`);
+  m.warnings.push(`超過 ${limit} 類，「${folded.join('、')}」併入「${OTHER}」`);
+}
+
 // Document-level notice: names past the shared palette borrow colors, so one color can mean different names in different charts.
 export function borrowedNotice(order, what) {
   const limit = categoryLimit();
@@ -480,7 +489,7 @@ KINDS.share = (spec, m, opts) => {
   need(Array.isArray(spec.categories) && spec.categories.length, `${spec.kind} 需要 categories`);
   need(Array.isArray(spec.rows) && spec.rows.length, `${spec.kind} 需要 rows`);
   const { colors, folded } = categoryColors(spec.categories, { order: opts.categoryOrder, ink: spec.palette === 'ink' });
-  if (folded.length) m.warnings.push(`超過 ${categoryLimit(spec.palette === 'ink')} 類，「${folded.join('、')}」併入「其他」`);
+  foldNotice(spec, folded, m);
   const ranked = [...(opts.categoryOrder ?? []), ...spec.categories];
   const kept = spec.categories.filter((c) => c !== OTHER && colors.has(c)).sort((a, b) => ranked.indexOf(a) - ranked.indexOf(b));
   if (!kept.length) m.warnings.push('所有類別都被併入「其他」，這張圖沒有資訊');
@@ -830,7 +839,7 @@ KINDS.waffle = (spec, m, opts) => {
     return m;
   }
   const { colors, folded } = categoryColors(spec.categories, { order: opts.categoryOrder, ink: spec.palette === 'ink' });
-  if (folded.length) m.warnings.push(`超過 ${categoryLimit(spec.palette === 'ink')} 類，「${folded.join('、')}」併入「其他」`);
+  foldNotice(spec, folded, m);
   const ranked = [...(opts.categoryOrder ?? []), ...spec.categories];
   const names = [...spec.categories.filter((c) => c !== OTHER && colors.has(c)).sort((a, b) => ranked.indexOf(a) - ranked.indexOf(b)), ...(colors.has(OTHER) ? [OTHER] : [])];
   const sums = new Map(names.map((name) => [name, 0]));
@@ -854,7 +863,7 @@ KINDS.mekko = (spec, m, opts) => {
   need(new Set(spec.categories).size === spec.categories.length, 'mekko 的類別名稱不可重複');
   need(Array.isArray(spec.rows) && spec.rows.length, 'mekko 需要 rows');
   const { colors, folded } = categoryColors(spec.categories, { order: opts.categoryOrder, ink: spec.palette === 'ink' });
-  if (folded.length) m.warnings.push(`超過 ${categoryLimit(spec.palette === 'ink')} 類，「${folded.join('、')}」併入「其他」`);
+  foldNotice(spec, folded, m);
   const ranked = [...(opts.categoryOrder ?? []), ...spec.categories];
   const names = [...spec.categories.filter((c) => c !== OTHER && colors.has(c)).sort((a, b) => ranked.indexOf(a) - ranked.indexOf(b)), ...(colors.has(OTHER) ? [OTHER] : [])];
   m.categories = names.map((name) => ({ name, color: colors.get(name) }));

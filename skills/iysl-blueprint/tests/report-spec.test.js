@@ -162,18 +162,22 @@ test('外部圖表相對 report.json 解析；缺檔、錯 JSON 與錯圖表都�
 });
 
 
-test('超上限類別：超出色盤的圖才折疊，放得下的局部子集合借用空色', () => {
+test('超上限類別：超出色盤的圖報錯要作者自己合併，放得下的局部子集合借用空色', () => {
   const full = { ...share, categories: ['甲', '乙', '丙', '丁', '戊', '己', '其他'], rows: [{ label: '全部', values: [1, 2, 3, 4, 5, 6, 7] }] };
+  assert.throws(() => buildReport(report(chart(full))), /share 的類別超過 4 類（「其他」不計）.*戊、己/);
+  // 作者把戊、己併進「其他」；另一張圖只用到戊，它放得下，所以保留自己的顏色。
+  const merged = { ...share, categories: ['甲', '乙', '丙', '丁', '其他'], rows: [{ label: '全部', values: [1, 2, 3, 4, 18] }] };
   const subset = { ...share, categories: ['戊', '其他', '乙'], rows: [{ label: '部分', values: [5, 7, 2] }] };
-  const spec = report(chart(full), chart(subset));
+  const more = { ...share, categories: ['己', '甲'], rows: [{ label: '另一部分', values: [6, 1] }] };
+  const spec = report(chart(merged), chart(subset), chart(more));
   const { html, warnings } = buildReport(spec);
   const svgs = html.match(/<svg\b[\s\S]*?<\/svg>/g);
-  assert.match(svgs[0], /width="585.64" height="60"/); // (5+6+7)/28, existing 其他 merged once
+  assert.match(svgs[0], /width="585.64" height="60"/); // 18/28, the author's own 其他
   assert.doesNotMatch(svgs[0], /<text[^>]*>戊</);
   assert.match(svgs[1], /<text[^>]*>戊</); // 戊 fits this chart, so it keeps its own color
   assert.match(svgs[1], /<text[^>]*>其他</);
   assert.ok(warnings.some((w) => /整份報告.*戊、己.*借用/.test(w)));
-  assert.equal(checkReport(html, '虛構稿 1 2 3 4 5 6 7', { report: spec }).figures, 2);
+  assert.equal(checkReport(html, '虛構稿 1 2 3 4 5 6 7 18', { report: spec }).figures, 3);
 });
 
 test('零、缺值、極小值與指定精度維持顯示；全零與負值限制不變', () => {

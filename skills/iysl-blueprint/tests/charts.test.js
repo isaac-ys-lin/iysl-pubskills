@@ -98,19 +98,19 @@ test('slope: periods use two Ordered steps, deltas follow better', () => {
   assert.deepEqual(model.rows.map((r) => r.delta), [{ text: '−2', color: C.better }, { text: `${T.delta.signs.increase}1`, color: C.worse }]);
 });
 
-test('share: categories past the 4th fold into 其他, kept by shared order', () => {
-  const spec = { kind: 'share', categories: ['通勤', '購物', '休閒', '接駁', '觀光', '運動'], rows: [{ label: 'X', values: [10, 20, 30, 5, 25, 10] }] };
-  const { model } = render(spec, { categoryOrder: ['通勤', '購物', '休閒', '接駁', '觀光', '運動'] });
+test('比例圖超過 4 類就報錯，不自動併入「其他」；作者自己合併並命名就照畫', () => {
+  const six = ['通勤', '購物', '休閒', '接駁', '觀光', '運動'];
+  const over = (spec) => assert.throws(() => render(spec), /類別超過 4 類（「其他」不計）.*自行合併並命名/, spec.kind);
+  over({ kind: 'share', categories: six, rows: [{ label: 'X', values: [10, 20, 30, 5, 25, 10] }] });
+  over({ kind: 'share', categories: [...six.slice(0, 5), '其他'], rows: [{ label: 'X', values: [10, 10, 10, 10, 5, 7] }] });
+  over({ kind: 'sharetrend', categories: six, rows: [{ label: '前', values: [10, 20, 30, 5, 25, 10] }, { label: '後', values: [10, 20, 30, 5, 25, 10] }] });
+  over({ kind: 'waffle', categories: six, values: [10, 20, 30, 5, 25, 10] });
+  over({ kind: 'mekko', categories: six, rows: [{ label: 'X', total: 100, values: [10, 20, 30, 5, 25, 10] }] });
+  // 作者把第五類以後合併成「其他」：五段、沒有警告。
+  const { model } = render({ kind: 'share', categories: [...six.slice(0, 4), '其他'], rows: [{ label: 'X', values: [10, 20, 30, 5, 35] }] });
   assert.deepEqual(model.categories.map((c) => c.name), ['通勤', '購物', '休閒', '接駁', '其他']);
   assert.equal(model.rows[0].segments.at(-1).value, 35);
-  assert.ok(model.warnings.some((w) => w.includes('併入')));
-});
-
-test('share: an existing 其他 and folded categories merge into one segment', () => {
-  const spec = { kind: 'share', categories: ['通勤', '購物', '休閒', '接駁', '觀光', '其他'], rows: [{ label: 'X', values: [10, 10, 10, 10, 5, 7] }] };
-  const { model } = render(spec);
-  assert.equal(model.categories.filter((c) => c.name === '其他').length, 1);
-  assert.equal(model.rows[0].segments.find((s) => s.name === '其他').value, 12);
+  assert.deepEqual(model.warnings, []);
 });
 
 test('share: categories past the shared palette borrow free colors instead of folding', () => {

@@ -85,13 +85,17 @@ const inspectPalette = `
   const names = ['甲', '乙', '丙', '丁'];
   const colors = categoryColors(names);
   const ink = categoryColors(names, { ink: true });
-  const share = prepare({ kind: 'share', categories: names, rows: [{ label: '總計', values: [1, 2, 3, 4] }] });
+  // 超過色盤的比例圖在預設層報錯；作者把超出的類別合併成「其他」後照畫。
+  const limit = categoryLimit(), values = [1, 2, 3, 4];
+  let shareError = null;
+  try { prepare({ kind: 'share', categories: names, rows: [{ label: '總計', values }] }); } catch (error) { shareError = error.message; }
+  const share = prepare({ kind: 'share', categories: [...names.slice(0, limit), '其他'], rows: [{ label: '總計', values: [...values.slice(0, limit), values.slice(limit).reduce((a, b) => a + b, 0)] }] });
   const spec = { kind: 'heat', rowLabels: ['列'], colLabels: ['甲', '乙', '丙'], values: [[0, 3, 6]] };
   const heat = prepare(spec);
   console.log(JSON.stringify({
     limit: categoryLimit(), colors: [...colors.colors], folded: colors.folded,
     inkLimit: categoryLimit(true), inkColors: [...ink.colors], inkFolded: ink.folded,
-    share, heat, edges: heatBins([0, 6]).edges,
+    share, shareError, heat, edges: heatBins([0, 6]).edges,
     explicitEdges: heatBins([0, 6], 2).edges, svg: render(spec),
   }));
 `;
@@ -109,6 +113,7 @@ test('較短的分類與順序色盤限制折疊和圖例，所有圖形都有�
   assert.equal(actual.inkLimit, 2);
   assert.deepEqual(actual.inkFolded, ['丙', '丁']);
   assert.deepEqual(actual.inkColors.map(([, color]) => color), [...design.color.series, design.color.other]);
+  assert.match(actual.shareError, /類別超過 2 類/);
   assert.deepEqual(actual.share.rows[0].segments.map((s) => s.value), [1, 2, 7]);
   assert.deepEqual(actual.heat.legend.map((item) => item.color), design.color.ordered);
   assert.deepEqual(actual.heat.cells[0].map((cell) => cell.color), design.color.ordered);
@@ -140,6 +145,7 @@ test('分類上限與熱度階數較小時，以設定值限制色盤使用量',
   const actual = result(withDesign(design, inspectPalette));
   assert.equal(actual.limit, 1);
   assert.deepEqual(actual.folded, ['乙', '丙', '丁']);
+  assert.match(actual.shareError, /類別超過 1 類/);
   assert.deepEqual(actual.share.rows[0].segments.map((s) => s.value), [1, 9]);
   assert.deepEqual(actual.heat.legend.map((item) => item.color), design.color.ordered.slice(0, 2));
   assert.deepEqual(actual.edges, [0, 3, 6]);
@@ -193,6 +199,23 @@ test('blue、clay 的啞鈴圖橫軸仍從 0 起', () => {
     console.log(JSON.stringify(model.axis.lo));`;
   assert.equal(result(run(code)), 200);
   for (const file of ['tokens.blue.json', 'tokens.clay.json']) assert.equal(result(run(code, { tokens: `design/${file}` })), 0, file);
+});
+
+test('比例圖超過色盤：預設層報錯，blue、clay 仍自動併入「其他」並警告，原有的「其他」只合併一次', () => {
+  const code = `
+    import { render } from ${JSON.stringify(moduleUrl('svg'))};
+    const spec = { kind: 'share', categories: ['通勤', '購物', '休閒', '接駁', '觀光', '運動', '其他'], rows: [{ label: 'X', values: [10, 20, 30, 5, 25, 10, 7] }] };
+    try {
+      const { model } = render(spec);
+      console.log(JSON.stringify({ names: model.categories.map((c) => c.name), last: model.rows[0].segments.at(-1).value, warned: model.warnings.some((w) => w.includes('併入')) }));
+    } catch (error) { console.log(JSON.stringify({ error: error.message })); }`;
+  assert.match(result(run(code)).error, /類別超過 4 類/);
+  const names = ['通勤', '購物', '休閒', '接駁', '觀光', '運動'], values = [10, 20, 30, 5, 25, 10];
+  for (const file of ['tokens.blue.json', 'tokens.clay.json']) {
+    const design = readDesign(file), limit = Math.min(design.categoryRules.maxCategorical, design.color.categorical.length);
+    assert.ok(limit < names.length, file);
+    assert.deepEqual(result(run(code, { tokens: `design/${file}` })), { names: [...names.slice(0, limit), '其他'], last: values.slice(limit).reduce((a, b) => a + b, 7), warned: true }, file);
+  }
 });
 
 test('沒寫 better：預設層差額用墨色，blue、clay 仍當成越高越好', () => {
