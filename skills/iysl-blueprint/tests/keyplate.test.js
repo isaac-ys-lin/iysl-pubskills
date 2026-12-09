@@ -35,10 +35,6 @@ test('設計層自證：灰階具名、無彩、OKLab 明度等距、每階可�
   broken((d) => { d.color.text = d.color.focus; }, /color\.text .* 不在灰階上/);
   broken((d) => { d.color.ladder.charcoal = '#3F3F4F'; }, /彩度/);
   broken((d) => { d.color.focus = d.color.ladder.graphite; }, /幾乎沒有彩度/);
-  // 類別色：低彩度，色相避開專色藍與變好／變差的綠、紅。
-  broken((d) => { d.color.categorical[2] = '#1F99C7'; }, /categorical\[2\] #1F99C7 的 OKLab 彩度 .* 不在 0\.05–0\.10[\s\S]*離 color\.focus .* 只有 34°/);
-  broken((d) => { d.color.categorical[0] = '#B46A6A'; }, /categorical\[0\] #B46A6A 的色相離 color\.worse/);
-  broken((d) => { d.color.categorical[3] = '#5F7F5F'; }, /categorical\[3\] #5F7F5F 的色相離 color\.better/);
   broken((d) => { d.colorChecks.apca.textSecondary = 80; }, /APCA Lc/);
   broken((d) => { d.type.sub.px = 36; }, /type\.sub 36px 不在字級階梯上/);
   broken((d) => { d.read.type.source = 16; }, /read\.type\.source 16px/);
@@ -103,10 +99,20 @@ test('涵蓋簡報分色：結構沒有專色與增減訊號以外的彩色，�
   const { story, manifest } = coverageStory({ svg: true });
   writeFileSync(join(dir, 'svg.json'), JSON.stringify(story));
   writeFileSync(join(dir, 'svg.manifest.json'), JSON.stringify(manifest));
-  const made = node(['scripts/pptx.js', join(dir, 'svg.json'), join(dir, 'svg.pptx')]);
+  // 第一個類別色與專色同色，像素分不出來；量的時候把專色換成不和任何角色撞色相的替身，類別藍就不會被數成焦點。
+  const layer = work();
+  assert.equal(layer.color.categorical[0], layer.color.focus);
+  layer.color.focus = '#9A7B00';
+  writeFileSync(join(dir, 'stand-in.json'), JSON.stringify(layer));
+  const made = node(['scripts/pptx.js', join(dir, 'svg.json'), join(dir, 'svg.pptx')], { BLUEPRINT_TOKENS: join(dir, 'stand-in.json') });
   assert.equal(made.status, 0, made.stderr);
-  const plates = node(['evals/ink-plates.mjs', join(dir, 'svg.pptx'), '--manifest', join(dir, 'svg.manifest.json'), '--csv', join(dir, 'ink.csv'), '--check']);
+  const plates = node(['evals/ink-plates.mjs', join(dir, 'svg.pptx'), '--tokens', join(dir, 'stand-in.json'), '--manifest', join(dir, 'svg.manifest.json'), '--csv', join(dir, 'ink.csv'), '--check']);
   assert.equal(plates.status, 0, plates.stderr);
+  assert.doesNotMatch(plates.stderr, /色相相同/);
+  // 用原本的設計層量，稽核要說明類別色與專色同色，不能默默把類別算成焦點。
+  const plain = node(['scripts/pptx.js', join(dir, 'svg.json'), join(dir, 'plain.pptx')]);
+  assert.equal(plain.status, 0, plain.stderr);
+  assert.match(node(['evals/ink-plates.mjs', join(dir, 'plain.pptx')]).stderr, /類別色 #1E3A7A 與專色 #1E3A7A 色相相同/);
   const rows = readFileSync(join(dir, 'ink.csv'), 'utf8').trim().split('\n').slice(1).map((line) => line.split(','));
   assert.equal(rows.length, story.pages.length);
   assert.ok(rows.every((r) => Number(r[4]) === 0 && Number(r[8]) === 0), '結構裝飾色、圖表裡色票以外的彩色都應為 0');

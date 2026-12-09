@@ -5,7 +5,8 @@
 // focus (the spot color), signal (better / worse), data (category hues), or other. A focus place is a group of
 // spot-color marks closer together than 1/32 of the page width, so a bar and its own label count once. --check exits 1
 // when the structure plate holds any color other than the spot color and the better / worse signal on a delta, or a
-// page has more places than budget.focusPerPage.
+// page has more places than budget.focusPerPage. Where a category color shares the spot color's hue, pixels cannot tell
+// a category from a focus: build the deck with a copy of the layer whose color.focus is another hue and pass it as --tokens.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadTokens } from '../scripts/tokens.js';
@@ -78,6 +79,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const deck = args[0];
   if (!deck || deck.startsWith('--')) { console.error('用法：node evals/ink-plates.mjs deck.pptx [--tokens layer.json] [--csv out.csv] [--manifest m.json] [--check]'); process.exit(2); }
   const tokens = loadTokens(flag('--tokens')), pages = await inkPlates(deck, tokens);
+  const spot = hue(oklab(tokens.color.focus));
+  const twins = (tokens.color.categorical ?? []).filter((h) => { const lab = oklab(h); return Math.hypot(lab[1], lab[2]) > CHROMA && apart(hue(lab), spot) <= HUE_WINDOW / 2; });
+  if (twins.length) console.error(`注意：類別色 ${twins.join('、')} 與專色 ${tokens.color.focus} 色相相同，像素分不出類別與焦點，圖表的專色面積與焦點處數會把這個類別算進去。要單獨量焦點：複製設計層、把 color.focus 換成別的色相，用它建檔（BLUEPRINT_TOKENS）再以 --tokens 指定。`);
   const ids = flag('--manifest') ? Object.fromEntries(JSON.parse(readFileSync(flag('--manifest'), 'utf8')).map((e) => [e.n, e.id])) : {};
   const add = (a, b) => Math.round((a + b) * 1e4) / 1e4;
   // Outside the charts, better / worse on a delta is still data; any other hue there is decoration.

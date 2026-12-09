@@ -52,7 +52,7 @@ test('工作藍延伸設計層採白底封面、白底墨黑章節與展示字�
 
 test('工作藍延伸色經過圖表、HTML 數表與 PowerPoint 原生輸出', async () => {
   const { color } = loadTokens();
-  assert.deepEqual(color.categorical, ['#753C5E', '#B68852', '#2D8F9E', '#666723']);
+  assert.deepEqual(color.categorical, ['#1E3A7A', '#04696C', '#4B905B', '#D09FE2']);
   assert.deepEqual(color.ordered, ['#C4C4C4', '#959595', '#696969', '#3F3F3F', '#1A1A1A']);
   assert.deepEqual(color.series, ['#1A1A1A', '#3F3F3F', '#696969', '#959595']);
   // 「其他」 takes the next step down, so a folded series still shows on white paper.
@@ -73,8 +73,8 @@ test('工作藍延伸色經過圖表、HTML 數表與 PowerPoint 原生輸出', 
   const { html } = buildReport({ title: '配色', message: '比較', sections: [{ claim: '本期結果', blocks: [
     { type: 'chart', title: '四類比較', chart: share }, { ...table, type: 'table' },
   ] }] });
-  assert.match(html, /fill="#2D8F9E"/);
-  assert.match(html, /fill="#666723"/);
+  assert.match(html, /fill="#4B905B"/);
+  assert.match(html, /fill="#D09FE2"/);
   assert.match(html, /style="color:#015224">−2<\/td>/);
   assert.match(html, /style="color:#9D2324">＋3<\/td>/);
   assert.match(html, /style="color:#696969">±0<\/td>/);
@@ -92,6 +92,6 @@ test('工作藍延伸色經過圖表、HTML 數表與 PowerPoint 原生輸出', 
   assert.ok(nativeChart);
   const chart = await nativeChart.async('string');
   const slide = await zip.file('ppt/slides/slide2.xml').async('string');
-  for (const hex of ['2D8F9E', '666723']) assert.match(chart, new RegExp(`val="${hex}"`));
+  for (const hex of ['4B905B', 'D09FE2']) assert.match(chart, new RegExp(`val="${hex}"`));
   for (const hex of ['1E3A7A', '015224', '9D2324', 'F5F5F5']) assert.match(slide, new RegExp(`val="${hex}"`));
 });
