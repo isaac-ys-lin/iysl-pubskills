@@ -13,6 +13,7 @@ import { svgToPng } from './png.js';
 import { isMain, rerunForMode } from './main.js';
 import { MODE } from './tokens.js';
 import { ENV } from './brand.js';
+import { resolveDefaults, layoutTable } from './resolve.js';
 
 // Design px → PowerPoint units. The spec is drawn at 1920×1080 = 13.333×7.5 in.
 const inch = (px) => px / T.slide.pxPerIn;
@@ -567,6 +568,7 @@ export function validateStory(story) {
   need(Array.isArray(story.pages) && story.pages.length > 0, 'pages', '提供至少一頁的陣列');
   for (const key of ['title', 'date', 'author']) if (story[key] != null) need(typeof story[key] === 'string', key, '改成文字字串');
   if (story.mode != null) need(['present', 'read'].includes(story.mode), 'mode', '填 present（現場簡報，預設）或 read（閱讀型簡報）');
+  if (story.resolve != null) need(typeof story.resolve === 'boolean', 'resolve', '填 true 或 false');
   story.pages.forEach((page, i) => {
     const p = `pages[${i}]`, n = i + 1;
     const check = (ok, path, repair) => need(ok, `${p}${path ? `.${path}` : ''}`, repair, n);
@@ -594,6 +596,8 @@ export function validateStory(story) {
       check(['evidence', 'columns', 'scorecard'].includes(page.type), 'takeaway', '只在 evidence、columns 或 scorecard 頁使用');
       str(page.takeaway, 'takeaway', true);
     }
+    if (page.side != null) check(page.type === 'evidence' && ['right', 'below'].includes(page.side), 'side', '只在 evidence 頁使用，填 right（右欄）或 below（圖下）');
+    if (page.resolve != null) check(typeof page.resolve === 'boolean', 'resolve', '填 true 或 false');
     if (page.points != null) check(page.type === 'evidence' && Array.isArray(page.points) && page.points.length > 0 && page.points.every(isPointItem), 'points', '只在 evidence 頁使用，改成非空白字串或 {lead, body?} 物件陣列');
     if (page.footnotes != null) check(strings(page.footnotes), 'footnotes', '改成非空白文字的字串陣列，正文以「(1)」標記');
     if (page.type === 'statement') optional(page, ['focus']);
@@ -923,12 +927,19 @@ LAYOUT.evidence = (slide, ctx) => {
   const metric = page.metric && !emptyCell(page.metric) ? page.metric : null;
   const side = page.takeaway || page.points?.length || page.note || metric;
   if (MODE === 'read' && !page.takeaway && !page.points?.length && !page.note) ctx.warn(`第 ${ctx.n} 頁右欄空白：閱讀版的 evidence 要有 takeaway 或 points。`);
-  const area = { x: M.x, y: top, w: side ? T.chartArea.evidence.width : T.chartArea.evidenceNoNote.width, h: Math.max(0, end - top) };
+  // "side": "below" puts a short takeaway and note on one line each under a full-width chart, instead of a narrow column.
+  const under = page.side === 'below' && !metric && !page.points?.length ? [[page.takeaway, true], [page.note, false]].filter(([str]) => str) : [];
+  const rowH = T.type.body.px * LH, underH = under.length ? under.length * rowH + 24 : 0;
+  const area = { x: M.x, y: top, w: side && !under.length ? T.chartArea.evidence.width : T.chartArea.evidenceNoNote.width, h: Math.max(0, end - top - underH) };
+  under.forEach(([str, bold], k) => {
+    checkWrap(ctx, bold ? 'takeaway' : 'note', str, T.type.body.px, INNER, 1);
+    text(slide, str, { x: M.x, y: end - (under.length - k) * rowH, w: INNER, h: rowH, px: T.type.body.px, color: C.text, bold, lineHeight: LH });
+  });
   if (area.h > 0) {
     if (isFigure(page.visual)) figure(slide, page.visual.figure, area, ctx, page.visual.palette);
     else if (page.visual) chart(slide, page.visual, area, ctx);
   }
-  if (!side) return;
+  if (!side || under.length) return;
   const x = M.x + area.w + 96, w = INNER - area.w - 96;
   let y = top, step = 0, usedBottom = top;
   if (metric || page.takeaway) ctx.step = step++;
@@ -1628,8 +1639,13 @@ export function deckCategories(story) {
   return documentCategories(story.pages.flatMap((p) => p.type === 'panels' ? p.visual.items.map((cell) => cell.visual) : [p.visual]));
 }
 
-// Read each figure's SVG once, relative to the story file. A story that is already resolved passes through unchanged.
+// Read each figure's SVG once, relative to the story file, then fill the defaults the story left unsaid (scripts/resolve.js).
+// A story that is already resolved passes through unchanged.
 export function resolveStory(story, { baseDir = '.' } = {}) {
+  return resolveDefaults(readFigures(story, baseDir)).story;
+}
+
+function readFigures(story, baseDir) {
   return { ...story, pages: story.pages.map((page, i) => {
     if (page.type === 'evidence' && isFigure(page.visual)) {
       return { ...page, visual: { ...page.visual, figure: resolveFigure(page.visual.figure, { baseDir, path: `第 ${i + 1} 頁 visual.figure` }) } };
@@ -2031,6 +2047,8 @@ if (isMain(import.meta.url)) {
     const story = JSON.parse(readFileSync(input, 'utf8'));
     if (rerunForMode(story)) process.exit();
     const baseDir = dirname(input);
+    const table = layoutTable(resolveDefaults(story));
+    if (table) console.log(table);
     const { buffer, warnings } = await build(story, { baseDir });
     mkdirSync(dirname(output), { recursive: true });
     writeFileSync(output, buffer);
