@@ -34,7 +34,7 @@ const INK = 240;
 // so a row with ink left of it is a deliberate bleed (page 1's cover band and rule) and does not count as overflow.
 // Content wider than the page does not reach past 14 mm: Chrome shrinks the whole page to fit, about the 22 mm line,
 // so the body column (normally 22 + 28 mm) moves left. Its left edge is the leftmost start shared by two or more runs
-// of ink rows right of 30 mm: headings, quotes, wide figures and wide-table cells (22–26 mm) stay put and are skipped,
+// of ink rows right of 30 mm, the most common one: headings, quotes, wide figures and wide-table cells (22–26 mm) stay put and are skipped,
 // and a chart is one tall run, so its axis does not count twice.
 function measure(pgm, dpi, firstPage) {
   const head = /^P5\s+(\d+)\s+(\d+)\s+\d+\s/.exec(pgm.subarray(0, 64).toString('latin1'));
@@ -54,7 +54,10 @@ function measure(pgm, dpi, firstPage) {
     run = Math.min(run, start);
   }
   close();
-  const column = Math.min(...[...starts].filter(([x, n]) => x >= 30 * mm && n >= 2).map(([x]) => x));
+  // Body lines outnumber anything else that starts right of 30 mm (the cells of a wide diagram, a table column),
+  // so the column is the most common start; ties go to the leftmost.
+  const shared = [...starts].filter(([x, n]) => x >= 30 * mm && n >= 2).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+  const column = shared.length ? shared[0][0] : Infinity;
   return {
     fill: last < 0 ? 0 : Math.min(100, Math.round((last - top) / (bottom - top) * 100)),
     overflow: far + 1 > right + mm ? Math.round((far + 1 - right) / mm) : 0,
@@ -160,7 +163,9 @@ export function printPdf(html, outDir, { letter = false, paper = 'white' } = {})
       : `第 ${i + 1} 頁只填 ${fill}%：先查原稿是否漏了理由、定義或限制，再評估元件前移、拆分或重排；內容完整時可記錄留白理由，勿為填滿補字。`);
   });
   // Chrome shrinks the whole document, not one page: warn once, at the first page that shows it.
-  const shrunk = pages.findIndex((p) => p.scale < 0.97);
+  // One page may hold only a figure whose inner columns pass for a body edge; a shrunk document shows it on most pages.
+  const scales = pages.slice(1).map((p) => p.scale).sort((a, b) => a - b), typical = scales.length ? scales[Math.floor((scales.length - 1) / 2)] : 1;
+  const shrunk = typical < 0.97 ? pages.findIndex((p) => p.scale < 0.97) : -1;
   if (shrunk >= 0) warnings.push(`內容超出右邊界，整份被縮成 ${Math.round(pages[shrunk].scale * 100)}%（第 ${shrunk + 1} 頁起）：減少表格欄數或設 wide: true。`);
   else pages.forEach(({ overflow }, i) => {
     if (overflow) warnings.push(`第 ${i + 1} 頁內容超出右邊界約 ${overflow} mm：減少表格欄數或設 wide: true。`);

@@ -7,7 +7,7 @@ import JSZip from 'jszip';
 import { T, C, MARK, PLATE, FOCUS_BUDGET, SLIDE_FONT, delta, formatValue, textWidth, documentCategories, borrowedNotice, prepare, decimalsOf, shownDigits, textOn, tickText, boxesOverlap, segmentHitsBox } from './core.js';
 import { render } from './svg.js';
 import { swimlaneLayout } from './swimlane.js';
-import { DIAGRAMS, diagramScene } from './diagram.js';
+import { DIAGRAMS, diagramFit } from './diagram.js';
 import { isFigure, figureInput, resolveFigure, figurePaletteCheck } from './figure.js';
 import { svgToPng } from './png.js';
 import { isMain, rerunForMode } from './main.js';
@@ -23,6 +23,7 @@ const M = T.margin;
 const LABEL = T.type.label.px;
 // Read decks set chart text and the source row smaller than labels; other layers fall back to the label size.
 const CHART = (T.type.chart ?? T.type.label).px, SOURCE = (T.type.source ?? T.type.label).px;
+const DIAGRAM_SIZES = [...new Set([Math.max(T.type.body.px, CHART), CHART])];
 const LH = 1.45;
 // Cells of prose (compare values, closing actions) read as sentences; a layer may set them apart from data-table cells.
 const CELL = (T.type.compareBody ?? T.type.tableBody).px;
@@ -406,7 +407,7 @@ function nativeSwimlane(slide, model, area) {
 // Concept diagrams as editable shapes: the checked scene from scripts/diagram.js, one shape per box, label and connector run.
 // Labels carry the scene's own line breaks and never re-wrap, so PowerPoint cannot add a row the layout did not plan.
 function nativeDiagram(slide, model, area) {
-  const s = diagramScene(model, area.w, area.h, CHART);
+  const s = diagramFit(model, area.w, area.h, DIAGRAM_SIZES);
   const grid = T.slide.gridPx ?? 1, ox = Math.round(area.x / grid) * grid, oy = Math.round(area.y / grid) * grid;
   for (const it of s.items) {
     if (it.t === 'box') box(slide, ox + it.x, oy + it.y, it.w, it.h, it.fill);
@@ -910,7 +911,8 @@ LAYOUT.evidence = (slide, ctx) => {
     usedBottom = y + N * 1.2;
     y = usedBottom + 28;
   }
-  const takeawayPx = MODE === 'read' ? LABEL : T.type.body.px;
+  // The conclusion is never set smaller than the note under it; older layers keep their label-size read takeaway.
+  const takeawayPx = MODE === 'read' && !PLATE ? LABEL : T.type.body.px;
   if (page.takeaway) {
     const h = checkWrap(ctx, 'takeaway', page.takeaway, takeawayPx, w, Math.max(0, Math.floor((end - y) / (takeawayPx * LH)))) * takeawayPx * LH;
     text(slide, page.takeaway, { x, y, w, h, px: takeawayPx, color: C.text, bold: true, lineHeight: LH });

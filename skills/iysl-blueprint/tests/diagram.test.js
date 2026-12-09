@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
 import { T, prepare } from '../scripts/core.js';
-import { DIAGRAMS, diagramScene, diagramLabels, sceneDefects } from '../scripts/diagram.js';
+import { DIAGRAMS, diagramScene, diagramFit, diagramLabels, sceneDefects } from '../scripts/diagram.js';
 import { render, reportHeight } from '../scripts/svg.js';
 import { build } from '../scripts/pptx.js';
 import { check } from '../evals/check.mjs';
@@ -170,4 +170,31 @@ test('驗收器：標籤要能對回原稿，概念圖超過三分之一會提�
   compare.visual.options.forEach((o) => { o.recommended = true; });
   assert.ok(compare.visual.options.length > T.budget.focusPerPage);
   await assert.rejects(check({ ...story, pages: [compare] }, readFileSync(new URL('../evals/fixtures/example-script.md', import.meta.url), 'utf8')), /處焦點，上限/);
+});
+
+test('投影片上的圖解有空間就用內文字級，放不下才退回圖表標籤字級；折行時各行等長，不留孤字', () => {
+  const sizes = [T.type.body.px, T.type.chart.px];
+  assert.ok(sizes[0] > sizes[1]);
+  // The loop example has room at body size; the limit-filled tree only fits at the chart label size.
+  assert.equal(diagramFit(prepare(example('loop')), 1144, 669, sizes).px, sizes[0]);
+  const full = prepare(LIMIT.tree('標籤文字六字'));
+  assert.throws(() => diagramScene(full, 1144, 669, sizes[0]));
+  assert.equal(diagramFit(full, 1144, 669, sizes).px, sizes[1]);
+  // When nothing fits, the error is the one for the smallest size.
+  const long = prepare({ kind: 'loop', nodes: rep(3, () => ({ label: '字'.repeat(80) })) });
+  let small;
+  try { diagramScene(long, 1144, 669, sizes[1]); } catch (e) { small = e.message; }
+  assert.throws(() => diagramFit(long, 1144, 669, sizes), (e) => e.message === small);
+
+  // A label one character over a row would leave that character alone; the rows are evened out instead.
+  const one = diagramScene(prepare({ kind: 'layers', layers: rep(3, (i) => ({ label: `第${i}層`, items: ['短'] })) }), 1144, 669, 24);
+  const cell = one.items.find((it) => it.t === 'text' && it.rows[0] === '短');
+  const chars = Math.floor(cell.w / 24) + 1;
+  const two = diagramScene(prepare({ kind: 'layers', layers: rep(3, (i) => ({ label: `第${i}層`, items: ['字'.repeat(chars)] })) }), 1144, 669, 24);
+  const rows = two.items.find((it) => it.t === 'text' && it.rows[0].startsWith('字字')).rows;
+  assert.equal(rows.length, 2);
+  assert.ok(Math.abs([...rows[0]].length - [...rows[1]].length) <= 1, rows.join('／'));
+  // A line break the author wrote is kept.
+  const kept = diagramScene(prepare({ kind: 'layers', layers: rep(3, (i) => ({ label: `第${i}層`, items: ['安排調撥\n或下單'] })) }), 1144, 669, 24);
+  assert.deepEqual(kept.items.find((it) => it.t === 'text' && it.rows[0] === '安排調撥').rows, ['安排調撥', '或下單']);
 });

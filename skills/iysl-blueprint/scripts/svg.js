@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { T, C, MARK, PLATE, FONT_FAMILY, prepare, formatValue, tickText, textWidth, boxesOverlap, segmentHitsBox } from './core.js';
 import { swimlaneLayout } from './swimlane.js';
-import { DIAGRAMS, diagramScene } from './diagram.js';
+import { DIAGRAMS, diagramScene, diagramFit } from './diagram.js';
 import { isMain } from './main.js';
 
 // Drawing is synchronous, as is the BOXES collector below. Restore sizes after each render.
@@ -881,10 +881,13 @@ function paintScene(s) {
   }
   return parts.join('');
 }
-for (const kind of DIAGRAMS) DRAW[kind] = (m, W, H) => paintScene(diagramScene(m, W, H, PX));
+// Slides and standalone pictures set a diagram at body size when it fits; a report passes its own chart size and keeps it.
+let ROOMY = true;
+const diagram = (m, W, H) => paintScene(diagramFit(m, W, H, ROOMY && T.type.body.px > PX ? [T.type.body.px, PX] : [PX]));
+for (const kind of DIAGRAMS) DRAW[kind] = diagram;
 
 DRAW.swimlane = (m, W, H) => {
-  if (PLATE) return paintScene(diagramScene(m, W, H, PX));
+  if (PLATE) return diagram(m, W, H);
   const { lanes, nodes, nodeWidth, nodeHeight, gap, leading } = swimlaneLayout(m, W, H, PX, textWidth);
   const parts = [];
   const labels = (rows, x, cy, opts) => rows.forEach((row, i) => {
@@ -958,6 +961,7 @@ export function render(spec, opts = {}) {
   const previous = PX;
   try {
     PX = opts.chartPx ?? PX;
+    ROOMY = opts.chartPx === undefined;
     LINE = Math.round(PX * 1.45);
     const body = draw(model, { width, height });
     return { svg: doc(width, height, body, opts.font), body, model, width, height };

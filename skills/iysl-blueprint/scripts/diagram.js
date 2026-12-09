@@ -1,7 +1,8 @@
 // Concept diagrams: structure without numbers. One layout function per kind turns a prepared model into a scene of
 // boxes, labels and connectors on the slide grid; scripts/svg.js and scripts/pptx.js only paint that scene, so the
 // picture, the editable shapes and the geometry check all read the same coordinates.
-// A label that does not fit is an error, never a smaller size or a cut: the author shortens it or splits the page.
+// A label that does not fit is an error, never a cut or a size below the chart label: the author shortens it or splits
+// the page. On a slide a diagram with room to spare is set one step up the type scale, at body size.
 import { T, C, textWidth } from './core.js';
 
 export const DIAGRAMS = new Set(['tree', 'stages', 'quadrant', 'loop', 'layers']);
@@ -17,9 +18,9 @@ const TIGHT = '縮短文字、減少項目，或拆成兩頁。';
 // Latin words and numbers stay whole; everything else may break between characters, except that closing punctuation
 // never starts a row and opening punctuation never ends one.
 const NO_START = /^[，。、；：！？）」』】〉》％%,.;:!?)\]]/u, NO_END = /[（「『【〈《(\[]$/u;
-function wrap(str, px, width) {
+function greedy(para, px, width) {
   const rows = [];
-  for (const para of String(str).split(/\r\n|\r|\n/)) {
+  {
     let row = '';
     for (const unit of para.match(/[A-Za-z0-9][A-Za-z0-9.,%+\-/&'’]*|\s+|[\s\S]/gu) ?? []) {
       if (row && textWidth((row + unit).trimEnd(), px) > width && unit.trim()) {
@@ -32,6 +33,20 @@ function wrap(str, px, width) {
     rows.push(row.trimEnd());
   }
   return rows;
+}
+
+// Rows of even length: the narrowest measure that needs no more rows than the full width does, so a label never
+// leaves one character alone on its last row. A line break in the text is kept as written.
+function wrap(str, px, width) {
+  return String(str).split(/\r\n|\r|\n/).flatMap((para) => {
+    const rows = greedy(para, px, width);
+    if (rows.length < 2) return rows;
+    for (let w = Math.ceil(textWidth(para, px) / rows.length); w < width; w += px / 4) {
+      const even = greedy(para, px, w);
+      if (even.length === rows.length && even.every((r) => textWidth(r, px) <= width)) return even;
+    }
+    return rows;
+  });
 }
 
 function fit(str, px, width, what, max = LINES) {
@@ -327,6 +342,15 @@ export function diagramScene(model, width, height, px) {
   const defects = sceneDefects(s);
   if (defects.length) throw new Error(`圖解版面檢查未過（${defects[0]}）：${TIGHT}`);
   return s;
+}
+
+// The largest of the given type sizes at which the diagram fits its area; the error is the smallest size's.
+export function diagramFit(model, width, height, sizes) {
+  let error;
+  for (const px of sizes) {
+    try { return diagramScene(model, width, height, px); } catch (e) { error = e; }
+  }
+  throw error;
 }
 
 // Every string a diagram shows, for checking against the manuscript.

@@ -139,7 +139,7 @@ node scripts/pptx.js out/cov-svg.json out/cov-svg.pptx
 node evals/draft-render.mjs out/cov-svg.pptx out/draft --scale 0.5
 ```
 
-`draft-render.mjs` 直接讀 `.pptx`，把每頁重畫成 `page-NN.png`。它只讀檔案，所以不同版本建出的簡報是同一支程式畫的，可以逐像素比較。限制有兩個：原生圖表與表格只畫虛線外框（所以樣本要用 `--svg` 建），換行是估算的。交付前的實際樣子仍以 `node scripts/preview.js` 為準。
+`draft-render.mjs` 直接讀 `.pptx`，把每頁重畫成 `page-NN.png`。它只讀檔案，所以不同版本建出的簡報是同一支程式畫的，可以逐像素比較。限制有兩個：原生圖表與表格只畫虛線外框，換行是估算的。涵蓋樣本用 `coverage.mjs --svg` 建就看得到圖；自己的簡報沒有這個旗標，要先看圖就複製一份 JSON、在每張圖表與表格加 `"native": false` 另建一份對照檔（概念圖解本來就畫得出來，不用加）。這個工具只輸出逐頁 PNG，沒有縮圖總覽。交付前的實際樣子仍以 `node scripts/preview.js` 為準。
 
 ### 改設計時對照用色
 
