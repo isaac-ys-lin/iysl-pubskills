@@ -191,10 +191,10 @@ test('panels：現場簡報模式也可使用 panels，驗收與建檔正常通�
   assert.match(result.stdout, /通過：2 頁/);
 });
 
-test('panels：兩格都是文字或清單時，頁面填滿低於 70% 會警告；含圖表或表格的格不估填滿', () => {
+test('panels：簡短文字與清單可以保留留白', () => {
   const page = fixture().pages[1];
   page.visual.items[0].visual.items.splice(1);
   const sparse = buildRead({ mode: 'read', pages: [page] });
-  assert.ok(sparse.some((w) => /^第 1 頁填滿 \d+%，低於 70%/.test(w)), sparse.join('\n'));
+  assert.deepEqual(sparse, []);
   assert.deepEqual(buildRead({ mode: 'read', pages: [fixture().pages[0]] }), []);
 });

@@ -28,7 +28,7 @@ node scripts/pptx.js examples/story.json out/original.pptx
 BLUEPRINT_TOKENS=out/mine.json node scripts/pptx.js examples/story.json out/mine.pptx
 ```
 
-檢查若有「失敗」，先修好再建檔；「警告」要看是否需直接標值或改用表格。建檔後執行 `node evals/page-audit.mjs out/mine.pptx --tokens out/mine.json --check`，確認每一頁仍守住格線、字級種類、線寬與用色；它以黑版的規則判定，從 blue／clay 改出來的設計層不適用，見[逐頁稽核](../evals/README.md#逐頁稽核)。有 PowerPoint，或裝了 LibreOffice，且有 `pdftoppm`、`ffmpeg` 時，分別執行 `node scripts/preview.js out/original.pptx out/preview-original` 與 `node scripts/preview.js out/mine.pptx out/preview-mine`。用同一份 `examples/story.json` 的兩版逐頁並排，先改最弱的一頁。沒有兩種簡報程式時，可先看 SVG 圖表，整頁仍待預覽。
+檢查若有「失敗」，先修好再建檔；「警告」要看是否需直接標值或改用表格。建檔後執行 `node evals/page-audit.mjs out/mine.pptx --tokens out/mine.json --check`，確認每一頁仍守住格線、字級種類、線寬與用色；它以黑版的規則判定，從 blue／clay 改出來的設計層不適用，見[逐頁稽核](../evals/README.md#逐頁稽核)。有 PowerPoint，或裝了 LibreOffice，且有 `pdftoppm`、`ffmpeg` 時，分別執行 `node scripts/preview.js out/original.pptx out/preview-original` 與 `node scripts/preview.js out/mine.pptx out/preview-mine`。用同一份 `examples/story.json` 的兩版逐頁並排，檢查改色後的可讀性。沒有兩種簡報程式時，可先看 SVG 圖表，整頁仍待預覽。
 
 報告也用同一設計層；由 `report.json` 重建時，樣式與圖表會一起換色：
 

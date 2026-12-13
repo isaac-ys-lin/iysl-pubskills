@@ -187,45 +187,13 @@ test('CLI --variants 一次產出動畫版、無動畫備援版與無備忘散�
   assert.match(await noNotesZip.file('docProps/app.xml').async('string'), /<Notes>0<\/Notes>/);
 });
 
-test('驗收器軟警告：偵測舞台正文稽核腔（放行口徑層）、相鄰重複版型與連續三頁純文字', async () => {
-  const manuscript = '甲 12 件，乙 8 件，樣本 20 件。';
-  // 1. Audit tone on stage warns; same boilerplate in sources.more / footnotes / notes does NOT warn.
-  const auditOnStage = {
-    pages: [{
-      type: 'statement',
-      claim: '甲高於乙，惟仍須視實際核保結果為準',
-      note: '不含豁免與團體保單等項目，僅供內部參考(n=20)。',
-      sources,
-      notes: '說明重點。',
-    }],
-  };
-  const w1 = (await check(auditOnStage, manuscript)).warnings;
-  assert.ok(w1.some((w) => /第 1 頁 claim.*口徑／免責語氣/.test(w)), w1.join('\n'));
-  assert.ok(w1.some((w) => /第 1 頁 note.*口徑／免責語氣/.test(w)), w1.join('\n'));
-
-  const auditInFooters = {
-    pages: [{
-      type: 'statement',
-      claim: '甲明顯領先乙',
-      footnotes: ['不含豁免與團體保單等項目(n=20)。'],
-      sources: { ...sources, more: ['惟仍須視核保規則調整'] },
-      notes: '僅供內部參考，被問到再補充。',
-    }],
-  };
-  const wClean = (await check(auditInFooters, manuscript)).warnings;
-  assert.ok(!wClean.some((w) => /口徑／免責語氣/.test(w)), wClean.join('\n'));
-
-  // 2. Adjacent identical layout + 3 consecutive pure-text pages warn.
-  const repetitive = {
-    pages: [
-      { type: 'list', claim: '第一頁清單', sources, notes: '講稿。', visual: { items: [{ heading: '甲' }, { heading: '乙' }, { heading: '丙' }] } },
-      { type: 'list', claim: '第二頁清單', sources, notes: '講稿。', visual: { items: [{ heading: '甲' }, { heading: '乙' }, { heading: '丙' }] } },
-      { type: 'statement', claim: '第三頁還是純文字', sources, notes: '講稿。' },
-    ],
-  };
-  const w2 = (await check(repetitive, manuscript)).warnings;
-  assert.ok(w2.some((w) => /第 1、2 頁連續使用相同版型（list）/.test(w)), w2.join('\n'));
-  assert.ok(w2.some((w) => /第 1～3 頁連續 3 頁為純文字版型/.test(w)), w2.join('\n'));
+test('正文可以揭露小樣本，連續比較可沿用文字版型，樣本數仍須符合原稿', async () => {
+  const pages = ['北區', '中區', '南區'].map(region => ({
+    type: 'statement', claim: region + '試訪（n=8）僅供參考',
+    note: '每區只訪談 8 位既有客戶。', sources, notes: '不可外推。',
+  }));
+  assert.deepEqual((await check({ pages }, '各區試訪 8 位既有客戶。')).warnings, []);
+  await assert.rejects(check({ pages }, '各區試訪 5 位既有客戶。'), /8/);
 });
 
 test('scorecard 與 flow pairs 驗證錯誤指出精確路徑', () => {
@@ -370,7 +338,7 @@ test('P1-3 回歸：claim 核對對齊實際顯示值（四捨五入、panels sh
   assert.ok(wTitle.some((w) => /claim.*12/.test(w)), wTitle.join('\n'));
 });
 
-test('P2 回歸：prev:null 回退 note、delta 溢位不產 ＋null、軟警告覆蓋 panels/全形/章節重置、含點路徑 --variants、暖底全字色對比與舊 cover 層相容', async (t) => {
+test('P2 回歸：prev:null 回退 note、delta 溢位不產 ＋null、含點路徑 --variants、暖底全字色對比與舊 cover 層相容', async (t) => {
   const { delta } = await import('../scripts/core.js');
   const { checkDesign } = await import('../scripts/check-design.js');
 
@@ -386,28 +354,7 @@ test('P2 回歸：prev:null 回退 note、delta 溢位不產 ＋null、軟警告
   const scXml = await (await JSZip.loadAsync(scNull.buffer)).file('ppt/slides/slide1.xml').async('string');
   assert.ok(scXml.includes('今年首度統計'));
 
-  // 2. Soft warnings: fullwidth audit tone + panels audit tone; section breaks reset rhythm & pure-text streak; string KPI columns not pure text.
-  const pAudit = (await check({
-    pages: [{
-      type: 'panels', claim: '雙視角', sources, notes: '講稿。',
-      visual: { items: [{ title: '說明', visual: '結果如下（ｎ＝２０）。' }, { title: '重點', visual: { points: [{ lead: '提醒', body: '僅供內部參考。' }] } }] },
-    }],
-  }, '樣本 20 件。')).warnings;
-  assert.ok(pAudit.some((w) => /visual\.items\[0\]\.visual.*口徑／免責語氣/.test(w)), pAudit.join('\n'));
-  assert.ok(pAudit.some((w) => /visual\.items\[1\]\.visual\.points.*口徑／免責語氣/.test(w)), pAudit.join('\n'));
-
-  const resetDeck = (await check({
-    pages: [
-      { type: 'list', kicker: '章一', claim: '清單一', sources, notes: '講稿。', visual: { items: [{ heading: '甲' }, { heading: '乙' }, { heading: '丙' }] } },
-      { type: 'section', kicker: '章二', claim: '第二章', sources, notes: '過場。' },
-      { type: 'list', kicker: '章二', claim: '清單二', sources, notes: '講稿。', visual: { items: [{ heading: '甲' }, { heading: '乙' }, { heading: '丙' }] } },
-      { type: 'columns', kicker: '章二', claim: '大字 KPI 並列', sources, notes: '講稿。', visual: { items: [{ value: '1,200 件', heading: '甲' }, { value: '800 件', heading: '乙' }] } },
-      { type: 'statement', kicker: '章二', claim: '收斂判斷', sources, notes: '講稿。' },
-    ],
-  }, '甲 1,200 件，乙 800 件。')).warnings;
-  assert.ok(!resetDeck.some((w) => /連續使用相同版型|連續 3 頁為純文字/.test(w)), resetDeck.join('\n'));
-
-  // 3. --variants with dot-containing directory and extensionless filename + multi-page Notes=0 check.
+  // 2. --variants with dot-containing directory and extensionless filename + multi-page Notes=0 check.
   const baseDir = mkdtempSync(join(tmpdir(), 'blueprint-v1.2-'));
   t.after(() => rmSync(baseDir, { recursive: true, force: true }));
   const dotDir = join(baseDir, 'release.2026');
@@ -427,7 +374,7 @@ test('P2 回歸：prev:null 回退 note、delta 溢位不產 ＋null、軟警告
   for (const n of [1, 2]) assert.doesNotMatch(await noNotesZip.file(`ppt/slides/_rels/slide${n}.xml.rels`).async('string'), /notesSlides/);
   assert.doesNotMatch(await noNotesZip.file('[Content_Types].xml').async('string'), /notesSlides/);
 
-  // 4. checkDesign catches low-contrast surfaceWarm on textSecondary/focus.
+  // 3. checkDesign catches low-contrast surfaceWarm on textSecondary/focus.
   const badWarm = structuredClone(loadTokens());
   badWarm.color.surfaceWarm = '#888888';
   const checked = checkDesign(badWarm);

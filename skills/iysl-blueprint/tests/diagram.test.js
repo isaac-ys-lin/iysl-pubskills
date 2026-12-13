@@ -150,7 +150,7 @@ test('沒有圖解預算的設計層畫不了新圖種，泳道維持原樣', ()
   assert.match(run(example('swimlane')), /^ok swimlane/);
 });
 
-test('驗收器：標籤要能對回原稿，概念圖超過三分之一會提醒，一頁超過兩處焦點不放行', async () => {
+test('驗收器：標籤要能對回原稿，不限制概念圖比例，一頁超過兩處焦點不放行', async () => {
   const page = (visual) => ({ type: 'evidence', claim: '想借的人借不成', visual, sources: { source: '營運檢討' }, notes: '說明這張圖要讀出的關係。' });
   const script = KINDS.flatMap((kind) => diagramLabels(prepare(example(kind)))).join('，');
   const faithful = await check({ pages: [page(example('tree'))] }, script);
@@ -161,9 +161,7 @@ test('驗收器：標籤要能對回原稿，概念圖超過三分之一會提�
 
   const text = { type: 'statement', claim: '先把借不成的原因排掉', sources: { source: '營運檢討' }, notes: '說明優先順序。' };
   const heavy = await check({ pages: [page(example('tree')), text, page(example('quadrant')), text, page(example('loop')), text] }, script);
-  assert.ok(heavy.warnings.some((w) => w.includes('超過三分之一')));
-  const light = await check({ pages: [page(example('tree')), text, text, text, text, text] }, script);
-  assert.ok(!light.warnings.some((w) => w.includes('超過三分之一')));
+  assert.deepEqual(heavy.warnings, []);
 
   const story = JSON.parse(readFileSync(new URL('../examples/story.json', import.meta.url)));
   const compare = story.pages.find((p) => p.type === 'compare');

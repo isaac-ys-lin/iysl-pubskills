@@ -20,68 +20,6 @@ function traced(label, script) {
   return !units.length || units.filter((u) => script.includes(u)).length / units.length >= 0.5;
 }
 
-// Stage-layer audit/disclaimer boilerplate that belongs in sources.more, footnotes, or speaker notes.
-const AUDIT_TONE_RE = /(?:惟仍須|惟仍需|惟須視|惟應視|僅供內部參考|僅供參考|實際仍依[^，。；]{0,16}為準|不含(?:豁免|團體|轉換|附約)[^，。；]*等|排除[^，。；]{1,12}後之|\(\s*[nN]\s*=\s*[\d,]+\s*\))/;
-
-function panelCellKind(cell) {
-  const v = cell?.visual;
-  if (typeof v === 'string') return 'text';
-  if (isFigure(v)) return 'figure';
-  if (v && typeof v === 'object' && v.kind) return v.kind;
-  if (v && typeof v === 'object' && Array.isArray(v.points)) return 'points';
-  return 'list';
-}
-
-function visualSignature(page) {
-  if (page.type === 'evidence') return isFigure(page.visual) ? 'evidence:figure' : `evidence:${page.visual?.kind ?? ''}`;
-  if (page.type === 'panels') return `panels:${(page.visual?.items ?? []).map(panelCellKind).join('+')}`;
-  if (page.type === 'flow') return page.visual?.pairs ? 'flow:bridge' : 'flow:nodes';
-  return page.type;
-}
-
-function isPureTextPage(page) {
-  if (page.type === 'statement' || page.type === 'list') return true;
-  if (page.type === 'columns') {
-    return !(page.visual?.items ?? []).some((it) => typeof it?.value === 'number' || (typeof it?.value === 'string' && it.value.trim().length > 0));
-  }
-  return false;
-}
-
-function stageProseEntries(page) {
-  const out = [];
-  for (const field of ['claim', 'note', 'takeaway', 'points']) {
-    if (page[field] != null) out.push(...visibleText(page[field], field));
-  }
-  const v = page.visual;
-  if (!v || typeof v !== 'object') return out;
-  for (const field of ['lead', 'body']) if (v[field] != null) out.push(...visibleText(v[field], `visual.${field}`));
-  if (page.type === 'panels' && Array.isArray(v.items)) {
-    v.items.forEach((cell, idx) => {
-      if (!cell || typeof cell !== 'object') return;
-      if (cell.title != null) out.push(...visibleText(cell.title, `visual.items[${idx}].title`));
-      if (cell.note != null) out.push(...visibleText(cell.note, `visual.items[${idx}].note`));
-      const cv = cell.visual;
-      if (typeof cv === 'string') out.push(...visibleText(cv, `visual.items[${idx}].visual`));
-      else if (cv && typeof cv === 'object') {
-        if (Array.isArray(cv.points)) out.push(...visibleText(cv.points, `visual.items[${idx}].visual.points`));
-        if (Array.isArray(cv.items)) cv.items.forEach((it, k) => {
-          if (!it || typeof it !== 'object') return;
-          for (const f of ['heading', 'body']) if (it[f] != null) out.push(...visibleText(it[f], `visual.items[${idx}].visual.items[${k}].${f}`));
-        });
-      }
-    });
-    return out;
-  }
-  for (const [listKey, fields] of [['items', ['heading', 'body']], ['cards', ['heading', 'body']], ['nodes', ['heading', 'body']], ['pairs', ['from', 'to']], ['steps', ['heading', 'body', 'label']]]) {
-    if (!Array.isArray(v[listKey])) continue;
-    v[listKey].forEach((item, idx) => {
-      if (!item || typeof item !== 'object') return;
-      for (const f of fields) if (item[f] != null) out.push(...visibleText(item[f], `visual.${listKey}[${idx}].${f}`));
-    });
-  }
-  return out;
-}
-
 function modelPictureNumbers(spec, categoryOrder) {
   const model = prepare(spec, { categoryOrder });
   const labels = visibleText(model, 'visual').filter(({ path }) => /\.(?:text|texts|\w*Text|label|name|owner|x|periods|rowLabels|colLabels|xLabel|yLabel)(?:\[\d+\])?$/.test(path)
@@ -217,50 +155,11 @@ export async function check(story, script, { baseDir = '.' } = {}) {
     for (const value of numbers(unmark(page.claim))) {
       if (!found(value, picture)) warnings.push(`第 ${n} 頁 claim：數字 ${value.text} 未出現在當頁畫面；請補入 visual／metric／lede／body，讓主張與畫面可核對。`);
     }
-    // Soft warning: keep audit / legal boilerplate off stage prose (belongs in sources.more, footnotes, or speaker notes).
-    for (const { text, path } of stageProseEntries(page)) {
-      const m = normalize(text).match(AUDIT_TONE_RE);
-      if (m) warnings.push(`第 ${n} 頁 ${path}：偵測到口徑／免責語氣「${m[0]}」，建議移至 sources.more、footnotes 或 notes，讓舞台正文維持主管決策語氣。`);
-    }
     const noteLines = (Array.isArray(page.notes) ? page.notes : [page.notes ?? '']).flatMap((text) => normalize(text).split(/\r\n|\r|\n/));
     // A read deck has no presenter: the build warns when an evidence page's right column is blank instead of asking for speaker notes.
     if (story.mode !== 'read' && page.type !== 'cover' && !noteLines.some((line) => line.trim() && !/^(?:計算|算法)\s*:/.test(line.trim()))) {
       warnings.push(`第 ${n} 頁 notes：缺少講稿或只有計算行；請另寫 1～3 句要說的話與資料限制。`);
     }
-  }
-  // Visual-first & layout-rhythm soft checks across contiguous content slides; structural dividers reset streaks.
-  let prevContent = null, textRun = [], diagramRun = 0, contentPages = 0, conceptPages = 0;
-  for (let i = 0; i < story.pages.length; i++) {
-    const page = story.pages[i], n = i + 1;
-    if (['cover', 'section', 'close'].includes(page.type)) {
-      prevContent = null;
-      textRun = [];
-      diagramRun = 0;
-      continue;
-    }
-    const curSig = visualSignature(page);
-    if (prevContent && curSig === prevContent.sig) {
-      warnings.push(`第 ${prevContent.n}、${n} 頁連續使用相同版型（${curSig}）：核對兩頁的比較對象與閱讀問題；延續同一比較時保留相同尺度與版型。`);
-    }
-    const conceptPage = ['flow', 'process'].includes(page.type) || (page.type === 'evidence' && CONCEPT.has(page.visual?.kind))
-      || (page.type === 'panels' && page.visual.items.some(cell => CONCEPT.has(panelCellKind(cell))));
-    diagramRun = conceptPage ? diagramRun + 1 : 0;
-    contentPages += 1;
-    if (conceptPage) conceptPages += 1;
-    if (diagramRun === 3) warnings.push(`第 ${n - 2}～${n} 頁連用概念圖：核對每頁分別要讀出哪一個關係。同一流程可沿用版型，單一決議可直接寫出。`);
-    prevContent = { n, sig: curSig };
-    if (isPureTextPage(page)) {
-      textRun.push(n);
-      if (textRun.length === 3) {
-        warnings.push(`第 ${textRun[0]}～${textRun[2]} 頁連續 3 頁為純文字版型：若讀者需要追交接或比較數值，可用圖縮短查找；一句話已能交代的事項可保留文字。`);
-      }
-    } else {
-      textRun = [];
-    }
-  }
-  // A diagram earns its page when the relation is hard to say in a sentence; a deck that is mostly diagrams has stopped arguing.
-  if (conceptPages >= 3 && conceptPages * 3 > contentPages) {
-    warnings.push(`概念圖佔 ${contentPages} 頁內容頁中的 ${conceptPages} 頁，超過三分之一：逐頁核對，一句話或一張表能說清楚的改回 statement、list 或 table。`);
   }
   const result = await build(story);
   // The two page budgets the engine counts while it writes: places stressed with the spot color, and type sizes.

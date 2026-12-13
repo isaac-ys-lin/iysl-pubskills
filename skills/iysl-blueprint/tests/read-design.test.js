@@ -61,7 +61,7 @@ test('閱讀設計層：字級、上下邊界與新字級鍵只在閱讀模式�
   assert.deepEqual(read.capacity, {
     summary: [2, 6], summaryBody: 10, list: [3, 8], listBody: 3, numbers: [2, 8], numbersNote: 3,
     compare: [2, 5], compareRows: 8, process: [3, 8], columns: [2, 5], columnsBody: 6, tableRows: 12, closeRows: 12,
-    points: [2, 4], panelNote: 3, minFill: 0.7,
+    points: [2, 4], panelNote: 3,
   });
   const base = child(code);
   assert.deepEqual(base.margin, present.margin);
@@ -176,42 +176,20 @@ test('閱讀版驗收：缺來源行的頁面失敗並指出頁碼', async () =>
   assert.match(child(code, 'read'), /^第 2 頁 sources\.source 缺少資料來源/);
 });
 
-test('閱讀版填滿率低於 70% 的內容頁以固定文案警告，簡報版不警告', async () => {
-  const fill = /^第 1 頁填滿 (\d+)%，低於 70%：先查原稿是否漏了理由、定義或限制，再評估併頁、元件拆分或重排；內容完整時可記錄留白理由，勿為填滿補字。$/;
-  const statement = [{ type: 'statement', claim: '先記住這件事', sources }];
-  // Sparse layouts diagnose source omissions and reflow without requiring added text.
-  assert.ok(readWarnings(statement).some((w) => fill.test(w)), readWarnings(statement).join('\n'));
-  assert.ok(!(await presentWarnings(statement)).some((w) => /填滿|內容區/.test(w)));
-  // A page between half and 70% full warned under neither old rule; it warns now.
-  const columns = (lines) => [{ type: 'columns', claim: '並列', sources, visual: { items: [
-    { heading: '甲', body: '欄內正文'.repeat(9 * lines) }, { heading: '乙' }] } }];
-  const percents = [4, 5, 6, 7, 8].map((lines) => readWarnings(columns(lines)).map((w) => w.match(fill)?.[1]).find(Boolean));
-  assert.ok(percents.some((p) => p >= 50 && p < 70), percents.join(','));
-  assert.ok(readWarnings(columns(5)).some((w) => fill.test(w)));
-  assert.ok(!readWarnings(columns(16)).some((w) => fill.test(w) || /內容區/.test(w)));
-});
-
-test('閱讀版的填滿門檻、points 點數與 panels 註行數放在設計層 read.json', () => {
+test('閱讀版的 points 點數與 panels 註行數放在設計層 read.json', () => {
   const { capacity } = JSON.parse(readFileSync(path.join(root, 'design/read.json'), 'utf8'));
-  assert.equal(capacity.minFill, 0.7);
   assert.deepEqual(capacity.points, [2, 4]);
   assert.equal(capacity.panelNote, 3);
   const pptx = readFileSync(path.join(root, 'scripts/pptx.js'), 'utf8');
-  assert.doesNotMatch(pptx, /MIN_FILL|PANEL_NOTE|points: \[2, 4\]|低於 70%/);
+  assert.doesNotMatch(pptx, /PANEL_NOTE|points: \[2, 4\]/);
 });
 
-test('閱讀版 list、compare、close、summary 以內容自然高度算填滿率：3 項清單警告、8 項不警告', () => {
-  // The same source-first diagnosis applies to each naturally sized layout.
-  const fill = /^第 1 頁填滿 (\d+)%，低於 70%：先查原稿是否漏了理由、定義或限制，再評估併頁、元件拆分或重排；內容完整時可記錄留白理由，勿為填滿補字。$/;
-  const list = (n) => [{ type: 'list', claim: '清單', sources, visual: { items: Array.from({ length: n }, (_, i) => ({ heading: `問題${i + 1}`, body: '一行說明' })) } }];
-  assert.ok(readWarnings(list(3)).some((w) => fill.test(w)), readWarnings(list(3)).join('\n'));
-  assert.ok(!readWarnings(list(8)).some((w) => fill.test(w)), readWarnings(list(8)).join('\n'));
-  const sparsePages = [
-    { type: 'compare', claim: '比較', sources, visual: { rows: ['成本', '時間'], options: [{ name: '甲', values: ['低', '短'] }, { name: '乙', values: ['高', '長'] }] } },
-    { type: 'close', claim: '下一步', sources, visual: { rows: [{ task: '確認欄位', owner: '甲', due: '下週' }, { task: '排定交接', owner: '乙', due: '月底' }] } },
-    { type: 'summary', claim: '摘要', sources, visual: { lead: '先統一欄位', items: [{ label: '時間', value: 18, unit: '小時' }, { label: '件數', value: 240 }] } },
-  ];
-  for (const page of sparsePages) assert.ok(readWarnings([page]).some((w) => fill.test(w)), `${page.type}\n${readWarnings([page]).join('\n')}`);
+test('閱讀版允許短篇幅與留白，超出文字容量仍會警告', () => {
+  const statement = { type: 'statement', claim: '先記住這件事', sources };
+  const list = { type: 'list', claim: '清單', sources, visual: { items: ['甲', '乙', '丙'].map(heading => ({ heading })) } };
+  assert.deepEqual(readWarnings([statement, list]), []);
+  list.visual.items[0].body = '文字過長'.repeat(100);
+  assert.match(readWarnings([list]).join(), /超出容量/);
 });
 
 // Text boxes with their height and line spacing: exact (spcPts, hundredths of a point) or multiple (spcPct).

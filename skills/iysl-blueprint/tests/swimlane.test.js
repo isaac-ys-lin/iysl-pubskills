@@ -28,7 +28,7 @@ test('泳道依首次出現列角色，按原稿從左向右，只有明選的�
 test('無數字稿可用可編輯泳道；指定 SVG 時保留圖像後備', async () => {
   assert.equal((await check(story(spec), source)).pages, 1);
   const repeated = Array(3).fill(story(spec).pages[0]);
-  assert.ok((await check({ pages: repeated }, source)).warnings.some(w => w.includes('連用概念圖')));
+  assert.deepEqual((await check({ pages: repeated }, source)).warnings, []);
   const pptx = await JSZip.loadAsync((await build(story(spec))).buffer);
   const slide = await pptx.file('ppt/slides/slide1.xml').async('string');
   assert.doesNotMatch(slide, /<p:pic>/);

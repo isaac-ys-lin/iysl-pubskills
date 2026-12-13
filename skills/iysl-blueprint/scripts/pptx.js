@@ -68,12 +68,6 @@ function checkWrap(ctx, field, str, px, width, limit, orphan = false) {
   return count;
 }
 
-// A read deck has no presenter to carry a near-empty page. Only layouts whose height comes from the content call this.
-function sparse(ctx, used, avail) {
-  if (MODE !== 'read' || avail <= 0 || used / avail >= CAP.minFill) return;
-  ctx.warn(`第 ${ctx.n} 頁填滿 ${Math.round((used / avail) * 100)}%，低於 ${Math.round(CAP.minFill * 100)}%：先查原稿是否漏了理由、定義或限制，再評估併頁、元件拆分或重排；內容完整時可記錄留白理由，勿為填滿補字。`);
-}
-
 function sourceItems(sources = {}, missing = []) {
   const items = [
     sources.source && `資料來源：${sources.source}`,
@@ -909,7 +903,6 @@ LAYOUT.statement = (slide, ctx) => {
   }
   if (page.note) text(slide, page.note, { x: M.x, y: top + n * S * STATEMENT_LH + ledeH + 40, w: width, h: noteN * T.type.body.px * 1.5, px: T.type.body.px, lineHeight: 1.5 });
   if (top < M.top + LABEL || top + blockH > ruleY - M.sourceGap) ctx.warn(`第 ${ctx.n} 頁一句話內容超出可用高度`);
-  sparse(ctx, blockH, ruleY - M.sourceGap - TITLE_Y);
 };
 
 LAYOUT.evidence = (slide, ctx) => {
@@ -1000,7 +993,6 @@ LAYOUT.numbers = (slide, ctx) => {
   const blockH = rows * cellH + (rows - 1) * gap;
   const free = ruleY - M.sourceGap - topBase;
   if (blockH > free) ctx.warn(`第 ${ctx.n} 頁數字格高度超出內容區`);
-  sparse(ctx, blockH, free);
   const top0 = topBase + Math.max(0, (free - blockH) / 2);
   items.forEach((it, i) => {
     ctx.step = i;
@@ -1042,9 +1034,6 @@ LAYOUT.summary = (slide, ctx) => {
   if (outside(items.length, CAP.summary)) ctx.warn(`第 ${ctx.n} 頁主管摘要是 ${items.length} 格，規格是 ${CAP.summary.join('～')} 格`);
   const rowH = (end - top) / items.length, N = T.type.conclusionNumber.px, B = T.type.body.px;
   const inset = MODE === 'read' ? 4 : 8, clearance = MODE === 'read' ? 4 : 6;
-  // Rows stretch to fill the column, so fill counts each item at its own height, beside the lead and body.
-  let itemsH = 0;
-  const leftH = leadH + (body ? 24 + lines(body, T.type.body.px, leftW) * T.type.body.px * LH : 0);
   items.forEach((it, i) => {
     const y = top + i * rowH;
     if (i) rule(slide, x, y, x + w, y, C.grid);
@@ -1072,9 +1061,7 @@ LAYOUT.summary = (slide, ctx) => {
     }
     // Keep six bare read-deck items clear of the next rule at the larger body size.
     if ((MODE !== 'read' && labelN > 1) || textY + clearance > y + rowH) ctx.warn(`第 ${ctx.n} 頁主管摘要「${it.label}」超出單列容量，文字可能重疊`);
-    itemsH += textY + clearance - y;
   });
-  sparse(ctx, Math.max(leftH, itemsH), end - top);
 };
 
 LAYOUT.compare = (slide, ctx) => {
@@ -1105,9 +1092,6 @@ LAYOUT.compare = (slide, ctx) => {
     if (o.subtitle) text(slide, o.subtitle, { x: x + pad, y: top + 20 + T.type.sub.px * 1.4, w: ow - 2 * pad, h: LABEL * LH, color: o.recommended && !C.focusPaper ? C.onDark[0] : C.textSecondary });
   });
   const rowH = Math.min(110 * 1.8, (end - top - headH) / Math.max(1, rows.length));
-  // Rows stretch to the page; fill counts each row at the height of its tallest cell.
-  sparse(ctx, headH + rows.reduce((sum, label, r) => sum + Math.max(lines(label, LABEL, labelW) * LABEL * LH + 16,
-    ...options.map((o) => lines(displayedValue(o.values?.[r]), CELL, ow - (o.recommended ? 32 : 0)) * CELL * LH + 12)), 0), end - top);
   rows.forEach((label, r) => {
     const y = top + headH + r * rowH;
     checkWrap(ctx, `visual.rows[${r}]`, label, LABEL, labelW, Math.max(0, Math.floor((rowH - 16) / (LABEL * LH))));
@@ -1135,10 +1119,6 @@ LAYOUT.list = (slide, ctx) => {
   const rowH = (end - top) / items.length, tagW = 200, noteW = 400, gap = 48;
   const lead = items.some((item) => item.tag) ? tagW + gap : 0;
   const midX = M.x + lead, midW = INNER - lead - noteW - gap;
-  // Rows stretch to the page; fill counts each item at its own height: heading, body, 12 px above and below.
-  sparse(ctx, items.reduce((sum, item) => sum + Math.max(24 + lines(item.heading, T.type.sub.px, midW) * T.type.sub.px * 1.2
-    + (item.body ? 8 + Math.min(lines(item.body, T.type.body.px, midW), CAP.listBody) * T.type.body.px * 1.4 : 0),
-  item.tag || item.note ? 32 + LABEL * LH : 0), 0), end - top);
   items.forEach((item, i) => {
     ctx.step = i;
     const y = top + i * rowH, focus = item.index === page.visual.focus;
@@ -1171,7 +1151,6 @@ LAYOUT.process = (slide, ctx) => {
   const top = topBase;
   const stepsEnd = end - noteH;
   if (blockH > end - topBase) ctx.warn(`第 ${ctx.n} 頁無日期流程高度不足`);
-  sparse(ctx, blockH, end - topBase);
   const lineY = top + 94;
   rule(slide, M.x + cw / 2, lineY, W - M.x - cw / 2, lineY, C.gray);
   steps.forEach((step, i) => {
@@ -1256,7 +1235,6 @@ LAYOUT.flow = (slide, ctx) => {
     const botCardH = Math.min(280, availCards - topCardH);
     const totalH = labelH + topCardH + arrowH + botCardH + pairNoteH + footerH;
     if (topCardH < 100 || botCardH < 120) ctx.warn(`第 ${ctx.n} 頁雙層遞進卡高度不足`);
-    sparse(ctx, totalH, end - topBase);
     const startY = topBase + Math.max(0, (end - topBase - totalH) / 2);
     const warm = C.surfaceWarm ?? C.tint, arrowInk = C.accentWarm ?? (PLATE ? C.gray : C.focus);
     const B = T.type.body.px, pad = 20;
@@ -1360,7 +1338,6 @@ LAYOUT.columns = (slide, ctx) => {
   const colsLimit = end - (takeawayH ? TAKEAWAY_GAP + takeawayH : 0);
   if (page.takeaway) text(slide, page.takeaway, { x: M.x, y: top + colsH + TAKEAWAY_GAP, w: INNER, h: takeawayH, color: C.text, bold: true, lineHeight: LH });
   if (blockH > end - topBase) ctx.warn(`第 ${ctx.n} 頁並列重點高度不足`);
-  sparse(ctx, blockH, end - topBase);
   items.forEach((item, i) => {
     ctx.step = i;
     const x = M.x + i * (cw + gap), focus = item.index === page.visual.focus;
@@ -1409,7 +1386,7 @@ LAYOUT.panels = (slide, ctx) => {
   const panelNoteCap = CAP.panelNote ?? 3;
   const noteRows = Math.max(0, ...cells.map((cell, j) => cell.note ? Math.min(panelNoteCap, checkWrap(ctx, `visual.items[${j}].note`, cell.note, LABEL, widths[j], panelNoteCap)) : 0));
   const noteH = noteRows ? 24 + noteRows * LABEL * LH : 0;
-  let filled = top, step = 0;
+  let step = 0;
   cells.forEach((cell, j) => {
     const x = M.x + (j ? widths[0] + gap : 0), w = widths[j], path = `visual.items[${j}]`, v = cell.visual;
     const graphic = Boolean(cell.model || isFigure(v));
@@ -1463,11 +1440,8 @@ LAYOUT.panels = (slide, ctx) => {
     // Chart and table notes line up at the foot of both cells; text and list notes follow their content.
     const noteY = Math.max(y, Math.min(bottom + 24, end - noteRows * LABEL * LH));
     if (cell.note && noteRows > 0) text(slide, cell.note, { x, y: noteY, w, h: noteRows * LABEL * LH, lineHeight: LH });
-    filled = Math.max(filled, cell.note ? noteY + noteRows * LABEL * LH : bottom);
   });
   ctx.step = null;
-  // Charts, tables and figures fill their cell; only text, list and points cells leave the page short.
-  if (cells.every((cell) => !cell.model && !isFigure(cell.visual))) sparse(ctx, filled - top, end - top);
 };
 
 // Top KPI coordinate strip + bottom interpretation cards.
@@ -1527,7 +1501,6 @@ LAYOUT.scorecard = (slide, ctx) => {
   });
   // Steps 1..N: interpretation cards below.
   const cgap = 36, cw = (INNER - cgap * (cards.length - 1)) / cards.length;
-  let maxCardUsed = 0;
   if (cardH > 0) {
     cards.forEach((card, i) => {
       ctx.step = i + 1;
@@ -1555,12 +1528,10 @@ LAYOUT.scorecard = (slide, ctx) => {
         y += bodyH;
       }
       if (y > cardsEnd) ctx.warn(`第 ${ctx.n} 頁判讀卡片第 ${i + 1} 張超出可用高度；請精簡正文或拆頁。`);
-      maxCardUsed = Math.max(maxCardUsed, y - cardsTop);
     });
   }
   ctx.step = null;
   if (page.takeaway && takeawayH > 0) text(slide, page.takeaway, { x: M.x, y: Math.max(top, cardsEnd + TAKEAWAY_GAP), w: INNER, h: takeawayH, color: C.text, bold: true, lineHeight: LH });
-  sparse(ctx, stripH + stripGap + maxCardUsed + (takeawayH ? TAKEAWAY_GAP + takeawayH : 0), avail);
 };
 
 const monthIndex = (ym) => { const [y, m] = String(ym).split('-').map(Number); return y * 12 + (m - 1); };
@@ -1585,7 +1556,6 @@ LAYOUT.steps = (slide, ctx) => {
     rule(slide, x0 + i * mw, rulerY, x0 + i * mw, rulerY + (quarter ? 16 : 8), C.gray);
   }
   const rowsTop = rulerY + 32, rowH = Math.min(120, (ruleY - 48 - rowsTop) / Math.max(1, phases.length));
-  sparse(ctx, rowsTop + phases.length * rowH - top, ruleY - 48 - top);
   phases.forEach((p, i) => {
     const y = rowsTop + i * rowH;
     checkWrap(ctx, `visual.phases[${p.index}].name`, p.name ?? '', T.type.body.px, nameW - 24, Math.max(0, Math.min(1, Math.floor((rowH - 12 - (p.note ? LABEL * LH : 0)) / (T.type.body.px * 1.3)))));
@@ -1617,8 +1587,6 @@ LAYOUT.close = (slide, ctx) => {
   const headY = top + LABEL * LH + 12;
   rule(slide, M.x, headY, W - M.x, headY, muted);
   const rowH = Math.min(100 * 1.8, (ruleY - 48 - headY) / Math.max(1, rows.length));
-  // Rows stretch to the page; fill counts each row at the height of its tallest cell.
-  sparse(ctx, headY - top + rows.reduce((sum, r) => sum + Math.max(...cols.map(([, w, , key]) => lines(r[key] ?? '', CELL, w) * CELL * LH + 16)), 0), ruleY - 48 - top);
   rows.forEach((r, i) => {
     const y = headY + i * rowH;
     if (i) rule(slide, M.x, y, W - M.x, y, muted);
