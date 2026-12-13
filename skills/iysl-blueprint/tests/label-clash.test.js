@@ -54,6 +54,8 @@ test('原生折線圖的線尾標籤往右讓開線尾；類別線的標籤用�
   const [focused] = await ends(growth);
   assert.ok(focused.includes(`<a:srgbClr val="${hex(C.focus)}"/>`), '焦點線的標籤仍用專色');
   assert.match(focused, /<c:manualLayout><c:x val="0\.\d+"\/>/);
+  const [, secondary] = await ends({ ...tied, focus: '甲據點' });
+  assert.ok(secondary.includes(`<a:srgbClr val="${hex(C.text)}"/>`), '退灰的副線仍須用墨色標籤');
 });
 
 // The real PowerPoint render of "獨處 8.0" drew a "10" tick the model's 0–8 axis did not have, moved the plot right to
@@ -111,12 +113,13 @@ test('notes given as an array become one paragraph each, not a comma-joined run'
 // Round 2: PowerPoint wrapped the focus label "中心電子報 900" after the name, and the 1,000 gridline ran through both
 // lines. A one-line label still crosses that gridline (the bar ends at 900), so bar-end labels also need a box in the
 // chart background. The fill sits between numFmt and txPr, the order the schema requires.
-test('native bar-end data labels stay on one line and cover the gridline under them', async () => {
+test('native bar ends and offset line ends mask gridlines without covering other series', async () => {
   const rank = { kind: 'rank', unit: '份', focus: ['中心電子報', '社區公告'], rows: [
     { label: '中心電子報', value: 900 }, { label: '社區公告', value: 650 }, { label: '親友介紹', value: 450 }, { label: '電話語音服務', value: 0 }] };
   const grouped = { kind: 'grouped', x: ['實作課', '導覽課', '講座'],
     series: [{ name: '山側據點', values: [600, 240, 160] }, { name: '海側據點', values: [420, 330, 250] }] };
-  const { zip } = await deck([page(rank), page(grouped), page(growth)]);
+  const lineSpec = { ...growth, series: [{ name: '完成報名', values: [300, 550, 450, 500] }, { name: '出席', values: [200, 250, 280, null] }] };
+  const { zip } = await deck([page(rank), page(grouped), page(lineSpec)]);
   // pptxgenjs numbers charts across builds in one process, so take this deck's charts in page order.
   const names = Object.keys(zip.files).filter((f) => /^ppt\/charts\/chart\d+\.xml$/.test(f))
     .sort((a, b) => parseInt(a.match(/\d+/)) - parseInt(b.match(/\d+/)));
@@ -132,5 +135,10 @@ test('native bar-end data labels stay on one line and cover the gridline under t
     }
   }
   const line = await zip.file(names[2]).async('string');
-  for (const d of line.match(/<c:dLbl>[\s\S]*?<\/c:dLbl>/g)) assert.doesNotMatch(d, /<c:spPr>/, 'line labels must not hide the line');
+  const labels = line.match(/<c:dLbl>[\s\S]*?<\/c:dLbl>/g);
+  assert.equal(labels.length, 3);
+  for (const d of labels) {
+    if (d.includes('<c:idx val="3"/>')) assert.ok(d.includes(`<c:spPr><a:solidFill><a:srgbClr val="${bg}"/>`), 'mask gridlines behind the final label');
+    else assert.doesNotMatch(d, /<c:spPr>/, 'peaks and early endings must not hide other lines');
+  }
 });

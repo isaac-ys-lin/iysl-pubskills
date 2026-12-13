@@ -329,8 +329,8 @@ function nativeChart(slide, m, area, ctx) {
       lineDataSymbol: m.kind === 'slope' ? 'circle' : 'none' });
     if (m.kind === 'line') {
       const g = lineGeometry(m, area);
-      if (PLATE) m.endLabelDx = (LINE_LABEL.gap + LINE_LABEL.pad) / area.w;
       if (g.fits) {
+        if (PLATE) m.endLabelDx = (LINE_LABEL.gap + LINE_LABEL.pad) / area.w;
         opts.layout = { x: g.x / area.w, y: g.y / area.h, w: g.w / area.w, h: g.h / area.h };
         for (const w of lineLabelClashes(m, area, g)) ctx.warn(`第 ${ctx.n} 頁折線圖${w}；改完重跑並看預覽。`);
       } else {
@@ -1723,8 +1723,7 @@ function labelNudges(m, lo, hi, chartH) {
   return crowded ? null : nudges;
 }
 
-// fill: a label box in the chart background, so a gridline under a bar-end label stops at the label instead of crossing
-// its text. Line and slope labels stay clear, or the box would hide part of a line.
+// Use a background fill to mask gridlines only where the label sits clear of the data.
 function pointLabel(i, { color = C.text, bold = false, name = false, category = false, value = true, pos = 'r', label, formatCode, dx = 0, dy = 0, fill } = {}) {
   const tx = label === undefined ? '' : `<c:tx><c:rich>${labelStyle(color, bold).replace('</a:p>', () => `<a:r><a:t>${xml(label)}</a:t></a:r></a:p>`)}</c:rich></c:tx>`;
   const numFmt = formatCode === undefined ? '' : `<c:numFmt formatCode="${xml(formatCode)}" sourceLinked="0"/>`;
@@ -1771,8 +1770,12 @@ function patchChart(s, m) {
         ser = ser.replace(/(<c:spPr>[^]*?<a:ln w=")\d+/, (_, prefix) => `${prefix}${width}`);
       }
       // PowerPoint starts a "right" label on the point itself, over the end of the line. A key-plate layer moves it right by
-      // the gap and padding lineGeometry already reserved, and prints a category line's label in ink: a light hue cannot carry text.
-      if (row.last >= 0) labels += pointLabel(row.last, { color: m.byCategory ? C.text : row.color, bold: row.focus, name: true, formatCode, dx: m.endLabelDx ?? 0 });
+      // the gap and padding lineGeometry already reserved. Pale series colors and gray lines need darker labels.
+      if (row.last >= 0) labels += pointLabel(row.last, {
+        color: PLATE && !row.focus ? C.text : row.color, bold: row.focus, name: true, formatCode, dx: m.endLabelDx,
+        // A series ending early may still have another line to its right.
+        fill: m.endLabelDx && row.last === m.x.length - 1 ? C.onDark[0] : undefined,
+      });
       if (row.peak >= 0) labels += pointLabel(row.peak, { color: row.color, bold: true, pos: 't', formatCode });
     } else if (m.kind === 'slope') {
       const stressed = m.rows[i].focus;
