@@ -19,16 +19,15 @@ const evidence = (extra) => ({ type: 'evidence', claim: '40 歲後獨處的時�
 const story = (...pages) => ({ title: '測試', pages });
 const one = (page) => resolveDefaults(story(page));
 
-test('標題只點名圖上一個名稱時設為焦點；點名兩個、單一系列、或圖不能點名時不動', () => {
-  const { story: out, rows } = one(evidence());
-  assert.equal(out.pages[0].visual.focus, '獨處');
-  assert.match(rows[0].focus, /圖上「獨處」/);
-  assert.match(rows[0].rules.join(), /標題點名「獨處」/);
-  assert.equal(one(evidence({ claim: '獨處與伴侶的時間都增加' })).story.pages[0].visual.focus, undefined);
-  assert.equal(one(evidence({ visual: { ...line, series: line.series.slice(0, 1) } })).story.pages[0].visual.focus, undefined);
-  assert.equal(one(evidence({ claim: '甲國的工作時間較短', visual: share })).story.pages[0].visual.focus, undefined);
-  const rank = { kind: 'rank', rows: [{ label: '日本', value: 368 }, { label: '義大利', value: 187 }] };
-  assert.equal(one(evidence({ claim: '日本每天 368 分鐘', visual: rank })).story.pages[0].visual.focus, '日本');
+test('標題含地名、例外或系列名都不替作者選焦點', async () => {
+  const rank = { kind: 'rank', rows: [{ label: '南亞', value: 5 }, { label: '東協', value: 17 }] };
+  const slope = { kind: 'slope', periods: ['前', '後'], rows: [{ label: '日本', values: [2, 2] }, { label: '韓國', values: [3, 2] }] };
+  const input = story(evidence({ claim: '東南亞成長最快', visual: rank }),
+    evidence({ claim: '除了日本，各地都下降', visual: slope }), evidence());
+  const { story: out, rows } = resolveDefaults(input);
+  assert.deepEqual(out.pages.map((p) => p.visual.focus), [undefined, undefined, undefined]);
+  assert.deepEqual(rows.map((r) => r.focus), ['—', '—', '—']);
+  assert.deepEqual((await build(input)).measured.map((p) => p.focus), [0, 0, 0]);
 });
 
 test('作者寫了的欄位照用：focus、side、palette 都不覆寫，resolve: false 整頁或整份不動', () => {
@@ -36,7 +35,7 @@ test('作者寫了的欄位照用：focus、side、palette 都不覆寫，resolv
   assert.deepEqual(one(written).story.pages[0], written);
   assert.deepEqual(one(evidence({ resolve: false })).story.pages[0], evidence({ resolve: false }));
   const off = { ...story(evidence()), resolve: false };
-  assert.deepEqual(resolveDefaults(off), { story: off, rows: [], repeats: [] });
+  assert.deepEqual(resolveDefaults(off), { story: off, rows: [] });
   const hue = evidence({ claim: '休閒占比', visual: { ...share, palette: 'hue' }, metric: { label: '休閒', value: 25, unit: '%' } });
   assert.equal(one(hue).story.pages[0].visual.palette, 'hue');
 });
@@ -51,11 +50,25 @@ test('右欄只有兩三行又沒有 metric、points 時改放圖下；內容夠
   assert.equal(one(evidence({ build: true })).story.pages[0].side, undefined, '逐項進場的頁保留右欄');
 });
 
+test('右欄手動換行或超過圖下一行可用寬度時保留原欄，避免自動製造溢出', async () => {
+  const pages = ['\n', '\r\n', '\r'].flatMap((sep) => ['note', 'takeaway'].map((field) =>
+    evidence({ [field]: '上期' + sep + '本期' })));
+  const input = story(...pages);
+  assert.deepEqual(resolveStory(input).pages, pages);
+  assert.deepEqual((await build(input)).warnings, []);
+  const width = T.chartArea.evidenceNoNote.width;
+  const nearEdge = '文'.repeat(Math.floor(width / T.type.body.px));
+  assert.equal(one(evidence({ note: nearEdge })).story.pages[0].side, undefined);
+  const explicit = evidence({ side: 'below', note: '上期\n本期' });
+  assert.equal(resolveStory(story(explicit)).pages[0].side, 'below');
+  assert.match((await build(story(explicit))).warnings.join(), /note.*上限 1 行/);
+});
+
 // The real render of the time-use deck: four category colors stretched across the page outweighed the claim.
 test('彩色比例圖不搬右欄：色塊拉成全寬會搶過結論；灰階或作者寫明 side 時照辦', () => {
   const thin = (visual, extra) => ({ type: 'evidence', claim: '兩國的一天結構相似', visual, note: '差異在工作。', sources, ...extra });
   const mekko = { kind: 'mekko', categories: ['工作', '家務'], columns: [{ label: '甲國', values: [4, 3] }, { label: '乙國', values: [6, 2] }] };
-  for (const visual of [share, { ...share, kind: 'sharetrend', x: ['甲國', '乙國'], rows: undefined, series: share.categories.map((name, i) => ({ name, values: [share.rows[0].values[i], share.rows[1].values[i]] })) }, mekko,
+  for (const visual of [share, { ...share, kind: 'sharetrend' }, mekko,
     { kind: 'waffle', categories: ['工作', '家務'], values: [62, 38] }]) {
     const { story: out, rows } = one(thin(visual));
     assert.equal(out.pages[0].side, undefined, `${visual.kind} 保留右欄`);
@@ -77,6 +90,16 @@ test('結論數字旁的圖若類別用到深藍，改成灰階；沒有結論�
   assert.equal(one(evidence({ claim: '三類', visual: three, metric: { label: '工作', value: 4 } })).story.pages[0].visual.palette, undefined);
 });
 
+test('跨頁累積的第四個類別也會撞到結論藍，明填 hue 時保留作者選色', () => {
+  const panel = (categories, values) => evidence({ visual: { kind: 'share', categories, rows: [{ label: '本年', values }] } });
+  const first = panel(['門市', '官網', '經銷'], [20, 50, 30]);
+  const next = { ...panel(['門市', '海外'], [60, 40]), metric: { label: '門市', value: 60, unit: '%' } };
+  assert.equal(one(next).story.pages[0].visual.palette, undefined);
+  assert.equal(resolveStory(story(first, next)).pages[1].visual.palette, 'ink');
+  next.visual.palette = 'hue';
+  assert.equal(resolveStory(story(first, next)).pages[1].visual.palette, 'hue');
+});
+
 test('解析兩次結果相同；resolveStory 會套用同一組預設', () => {
   const input = story(evidence(), evidence({ claim: '休閒占四分之一', visual: share, metric: { label: '休閒', value: 25 } }));
   const once = resolveDefaults(input).story;
@@ -84,14 +107,14 @@ test('解析兩次結果相同；resolveStory 會套用同一組預設', () => {
   assert.deepEqual(resolveStory(input), once);
 });
 
-test('落版表列出每頁版型、焦點落點與套用的規則；連三頁同構時提示', () => {
+test('落版表列出每頁版型、焦點落點與套用的規則；同版型可連續比較', () => {
   const list = (claim) => ({ type: 'list', claim, visual: { items: ['一', '二'] }, sources });
-  const plan = resolveDefaults(story({ type: 'cover', claim: '封面' }, evidence(), list('甲'), list('乙'), list('丙')));
+  const plan = resolveDefaults(story({ type: 'cover', claim: '封面' }, evidence({ visual: { ...line, focus: '獨處' } }), list('甲'), list('乙'), list('丙')));
   const table = layoutTable(plan);
   assert.match(table, /^落版表/);
-  assert.match(table, /\n2｜evidence／line｜圖上「獨處」｜標題點名「獨處」，圖上設為焦點；右欄只有兩三行，改放圖下、圖表全寬/);
+  assert.match(table, /\n2｜evidence／line｜圖上「獨處」｜右欄只有兩三行，改放圖下、圖表全寬/);
   assert.match(table, /\n1｜cover｜—｜—/);
-  assert.match(table, /提示：第 3～5 頁連三頁同構（list）/);
+  assert.doesNotMatch(table, /同構/);
   assert.equal(layoutTable(resolveDefaults({ ...story(evidence()), resolve: false })), '');
   const slope = { kind: 'slope', periods: ['前', '後'], rows: [{ label: '甲', values: [1, 2] }, { label: '乙', values: [2, 1] }] };
   assert.match(one(evidence({ claim: '兩組都變了', visual: slope })).rows[0].rules.join(), /沒寫 better，差額用墨色/);
@@ -133,7 +156,7 @@ test('只在預設層生效：blue、clay 不改故事、不印落版表；閱�
     assert.equal(made.status, 0, made.stderr);
     assert.doesNotMatch(made.stdout, /落版表/);
   }
-  assert.deepEqual(JSON.parse(run({ BLUEPRINT_MODE: 'read' }).stdout), { same: false, rows: 1, side: null, focus: '獨處' });
+  assert.deepEqual(JSON.parse(run({ BLUEPRINT_MODE: 'read' }).stdout), { same: true, rows: 1, side: null, focus: null });
   // 格式不對的稿子仍先得到修正說明，不印落版表、也不丟出程式錯誤。
   for (const [name, bad, message] of [['empty', {}, /pages 格式不正確/], ['no-claim', story({ ...evidence(), claim: undefined }), /claim/]]) {
     writeFileSync(join(dir, `${name}.json`), JSON.stringify(bad));
@@ -145,5 +168,5 @@ test('只在預設層生效：blue、clay 不改故事、不印落版表；閱�
   }
   const work = spawnSync(process.execPath, ['scripts/pptx.js', join(dir, 'story.json'), join(dir, 'work.pptx')], { cwd: root, encoding: 'utf8' });
   assert.equal(work.status, 0, work.stderr);
-  assert.match(work.stdout, /^落版表[\s\S]*\n1｜evidence／line｜圖上「獨處」[\s\S]*已輸出/);
+  assert.match(work.stdout, /^落版表[\s\S]*\n1｜evidence／line｜—｜右欄[\s\S]*已輸出/);
 });

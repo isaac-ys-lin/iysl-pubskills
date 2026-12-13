@@ -27,12 +27,11 @@
 
 | 規則 | 什麼時候套 | 不要時怎麼寫 |
 |---|---|---|
-| 替圖設 `focus` | `evidence` 的 `rank`、`line`、`slope` 沒寫 `focus`，而且 `claim` 只點名圖上一個名稱（逐字相同） | 自己寫 `focus`，或 `"resolve": false` |
-| 右欄改放圖下 | 現場版 `evidence` 沒有 `metric`、`points`、`build`，`takeaway` 加 `note` 在右欄估算不超過 3 行、放到全寬各自一行放得下。彩色比例圖（`share`、`sharetrend`、`waffle`、`mekko`，沒寫 `"palette": "ink"`）不搬：色塊拉成全寬會搶過結論 | `"side": "right"`；彩色比例圖要全寬時自己寫 `"side": "below"` |
+| 右欄改放圖下 | 現場版 `evidence` 沒有 `metric`、`points`、`build`，`takeaway` 加 `note` 在右欄估算不超過 3 行、各自能在全寬放進一行，且沒有手動換行。彩色比例圖（`share`、`sharetrend`、`waffle`、`mekko`，沒寫 `"palette": "ink"`）不搬：色塊拉成全寬會搶過結論 | `"side": "right"`；彩色比例圖要全寬時自己寫 `"side": "below"` |
 | 圖改灰階 | `evidence` 有 `metric`（結論數字用專色），而圖的類別色用到和專色相同的深藍 | 自己寫 `palette` |
 | 差額用墨色 | 會畫增減的圖沒寫 `better`（這是設計層預設，落版表只是列出來） | 寫 `better` |
 
-表末若提示連三頁同構（版型、圖種與右欄欄位都相同），確認三頁各自回答不同的問題，否則換版型或併頁。落版表的焦點落點讀自稿子：圖上的 `focus`、右欄 `metric`、建議方案、`statement` 的 `focus`；沒有就是「—」。
+需要強調時，在圖表的 `visual.focus` 指定對象。引擎不從標題猜焦點。重建舊稿時，原先由標題帶出的 `rank`、`line`、`slope` 焦點要補寫名稱，例如 `"focus": "河東區"`。落版表的焦點落點讀自稿子：圖上的 `focus`、右欄 `metric`、建議方案、`statement` 的 `focus`；沒有就是「—」。
 
 `note` 是畫面補充，`notes` 是講稿。選填格若稿子沒有提及，省略整格；不要填空白卡片或佔位字。論證需要、讀者會以為有的數字若未提供，數字格或比較格用 `null` 保留位置，畫面標「未提供」並列入來源列；`0` 是有效觀察值。證據頁的 `table` 圖種也在缺值格原位標「未提供」。其他圖表的 `null` 可能留白、斷線或略去圖元，依[圖表選單](charts.md)處理並列入來源列；若缺值位置本身是論證重點，改用能在原位標示的數字、比較或表格版型。來源列建議兩行內，超出會警告而不縮字。圖表 `visual.source` 不能代替頁面的 `sources.source`。
 

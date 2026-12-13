@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, format as formatPath, parse as parsePath } from 'node:path';
 import PptxGenJS from 'pptxgenjs';
 import JSZip from 'jszip';
-import { T, C, MARK, PLATE, FOCUS_BUDGET, SLIDE_FONT, delta, formatValue, textWidth, noDirection, documentCategories, borrowedNotice, prepare, decimalsOf, shownDigits, textOn, tickText, boxesOverlap, segmentHitsBox } from './core.js';
+import { T, C, MARK, PLATE, FOCUS_BUDGET, SLIDE_FONT, delta, formatValue, textWidth, wrappedLines, noDirection, documentCategories, borrowedNotice, prepare, decimalsOf, shownDigits, textOn, tickText, boxesOverlap, segmentHitsBox } from './core.js';
 import { render } from './svg.js';
 import { swimlaneLayout } from './swimlane.js';
 import { DIAGRAMS, diagramFit } from './diagram.js';
@@ -56,20 +56,6 @@ function borderBox(slide, x, y, w, h, fill, stroke = C.grid, px = T.stroke.grid)
   slide.addShape('rect', { x: inch(x), y: inch(y), w: inch(w), h: inch(h), fill: { color: hex(fill) }, line: { color: hex(stroke), width: pt(px) } });
 }
 
-// Estimate character wraps with the same 5% width margin used by the layouts.
-function wrappedLines(str, px, width) {
-  const rows = [];
-  for (const para of String(str).split(/\r\n|\r|\n/)) {
-    let row = '', used = 0;
-    for (const ch of para) {
-      const next = textWidth(ch, px);
-      if (row && used + next > width * 0.95) { rows.push(row); row = ''; used = 0; }
-      row += ch; used += next;
-    }
-    rows.push(row);
-  }
-  return rows;
-}
 const lines = (str, px, width) => wrappedLines(str, px, width).length;
 
 function checkWrap(ctx, field, str, px, width, limit, orphan = false) {

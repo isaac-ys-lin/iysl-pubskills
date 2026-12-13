@@ -226,6 +226,21 @@ export function textWidth(str, px) {
   return em * px;
 }
 
+// Estimate character wraps with the same 5% width margin used by the layouts.
+export function wrappedLines(str, px, width) {
+  const rows = [];
+  for (const para of String(str).split(/\r\n|\r|\n/)) {
+    let row = '', used = 0;
+    for (const ch of para) {
+      const next = textWidth(ch, px);
+      if (row && used + next > width * 0.95) { rows.push(row); row = ''; used = 0; }
+      row += ch; used += next;
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+
 // Label collision tests shared by the SVG and native renderers. Boxes are { x0, x1, y0, y1 } estimates from textWidth,
 // so both tests ignore contact shallower than `slack` px: only overlaps the estimate is sure of are reported.
 export const boxesOverlap = (a, b, slack = 0) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > slack
