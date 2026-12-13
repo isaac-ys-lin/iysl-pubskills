@@ -1,8 +1,8 @@
 # 版型：先寫判斷，再選畫面
 
-每個版型自帶一個主張。先寫每頁 `claim`，再選能支撐它的版型；稿子撐不起主張時換版型。版型是工具箱，不必湊齊，也不必固定頁數。決策型範例見 [story.json](../examples/story.json)，說明型範例見 [story-explain.json](../examples/story-explain.json)。
+先寫每頁 `claim`，再選能支撐它的版型。可參考[決策型](../examples/story.json)和[說明型](../examples/story-explain.json)兩份完整範例。
 
-決策骨架：封面 → 主管摘要 → 現況／需求 → 證據 → 診斷或方案 → 決議事項。無數字的決策稿，在封面後以帶 `focus` 的 `statement` 提出核心判斷。每張證據頁的 `claim` 都要被摘要或決議採用；無法指出支撐哪個判斷或行動的孤立頁刪去。
+決策稿可以從待決問題、關鍵證據、方案取捨走到下一步。沒有數字時也可以用 `statement` 直接提出判斷。確認每頁證據都能幫讀者理解某個取捨，依原稿與指定範圍決定順序及頁數。
 
 ## 整份簡報與共通欄位
 
@@ -202,4 +202,4 @@
 
 有 PowerPoint 的 Mac 或 Windows 使用 PowerPoint（Windows 經 PowerShell 自動化）；沒有 PowerPoint，或 PowerPoint 自動化失敗（例如另一份簡報開著對話框）時改用 LibreOffice（`soffice`）。執行 `node scripts/preview.js out/deck.pptx out/preview`，需要 `pdftoppm`、`ffmpeg`，輸出 `page-N.png`、`sheet.png`（整份概覽）與 `deck.pdf`。LibreOffice 可能替換字型，正式字型仍需在 PowerPoint 複查。兩者都不可用時腳本印出原因並以結束碼 1 結束，簡報檔保留，預覽標「受阻」；[SVG／PNG 圖表預覽](charts.md#共通欄位與輸出)可驗圖表，整頁版面仍標未驗。
 
-現場簡報每張內容頁的 `notes` 寫 1～3 句要說的話與資料限制，計算行另列；閱讀型簡報把這些話寫進頁面。預覽逐頁核對主張、強調項目、口徑、空間分配與閱讀順序，找出末行單一中文字、過短末行或不均勻斷行。0 項容量警告只表示估算未偵測到溢出，換行品質需看圖。交付時說明影響編輯的原生圖與 SVG 差異，依[交付證據](../SKILL.md#交付證據)回報。
+現場簡報每張內容頁的 `notes` 寫簡短講稿與資料限制，計算行另列；閱讀型簡報把這些話寫進頁面。預覽逐頁核對主張、強調項目、口徑、空間分配與閱讀順序，找出末行單一中文字、過短末行或不均勻斷行。0 項容量警告只表示估算未偵測到溢出，換行品質需看圖。交付時說明影響編輯的原生圖與 SVG 差異，依[交付證據](../SKILL.md#交付證據)回報。
