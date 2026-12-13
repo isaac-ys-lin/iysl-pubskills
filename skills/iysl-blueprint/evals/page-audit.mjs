@@ -50,6 +50,8 @@ const round = (v, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
 export async function auditDeck(file, tokens, { story, manifest } = {}) {
   const zip = await JSZip.loadAsync(readFileSync(file));
   const role = roles(tokens);
+  const headings = [tokens.color.cover, tokens.color.title].filter(Boolean).map(norm);
+  const titleSize = Math.min(tokens.type.title.px, tokens.read?.type?.title ?? Infinity);
   const read = (path) => zip.file(path)?.async('string');
   const count = Object.keys(zip.files).filter((p) => /^ppt\/slides\/slide\d+\.xml$/.test(p)).length;
   const pages = [];
@@ -72,6 +74,8 @@ export async function auditDeck(file, tokens, { story, manifest } = {}) {
     soft += (xml.match(/<a:outerShdw|<a:gradFill|prst="roundRect"/g) ?? []).length;
 
     // Text runs: size, colour, weight, face.
+    // Only title-sized text may use the brand blues. Keep checking rules, fills and chart labels.
+    const titleOffsets = new Set();
     let box = 0;
     for (const sp of xml.matchAll(/<p:sp>[\s\S]*?<\/p:sp>/g)) {
       box++;
@@ -79,13 +83,16 @@ export async function auditDeck(file, tokens, { story, manifest } = {}) {
       for (const r of sp[0].matchAll(/<a:r>\s*<a:rPr([^>]*)>([\s\S]*?)<\/a:rPr>\s*<a:t>([\s\S]*?)<\/a:t>/g)) {
         const px = Number(attr(r[1], 'sz') ?? 1800) / 50, bold = attr(r[1], 'b') === '1';
         const color = /srgbClr val="([0-9A-Fa-f]{6})"/.exec(r[2])?.[1] ?? '000000', ea = /<a:ea typeface="([^"]*)"/.exec(r[2])?.[1];
+        if (px >= titleSize && headings.includes(norm(color))) titleOffsets.add(sp.index + r.index + r[0].indexOf('srgbClr val="'));
         if (!r[3].trim()) continue;
         sizes.add(px);
         if (bold && NO_BOLD.has(ea)) boldMismatch++;
         texts.push({ text: r[3], px, bold, color: norm(color), box, y: off ? Number(off[2]) / EMU_PX : 0 });
       }
     }
-    for (const m of xml.matchAll(/srgbClr val="([0-9A-Fa-f]{6})"/g)) classify(m[1], role, tally);
+    for (const m of xml.matchAll(/srgbClr val="([0-9A-Fa-f]{6})"/g)) {
+      if (!titleOffsets.has(m.index)) classify(m[1], role, tally);
+    }
 
     // Charts and pictures this slide points at.
     for (const rel of rels.matchAll(/Target="\.\.\/(charts\/chart\d+\.xml|media\/[^"]+\.svg)"/g)) {

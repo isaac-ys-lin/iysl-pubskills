@@ -25,7 +25,7 @@ const temp = (t) => {
   return dir;
 };
 
-test('設計層自證：灰階具名、無彩、相鄰兩階明度分得開、每階可放字；結構色都在灰階上；字級都在 √2 階梯上', () => {
+test('設計層自證：灰階具名、無彩、相鄰兩階明度分得開、每階可放字；中性色都在灰階上；字級都在 √2 階梯上', () => {
   const design = work();
   assert.deepEqual(checkDesign(design).failures, []);
   assert.ok(Object.keys(design.color.ladder).length <= 7);
@@ -51,7 +51,7 @@ test('設計層自證：灰階具名、無彩、相鄰兩階明度分得開、�
 });
 
 test('APCA 的算式和 apca-w3 一致', () => {
-  for (const ink of ['#1A1A1A', '#696969', '#1E3A7A', '#FFFFFF', '#C4C4C4']) {
+  for (const ink of ['#1A1A1A', '#696969', '#28317B', '#FFFFFF', '#C4C4C4']) {
     for (const paper of ['#FFFFFF', '#F5F5F5', '#1A1A1A']) assert.ok(Math.abs(apca(ink, paper) - Number(calcAPCA(ink, paper))) < 0.01, `${ink} on ${paper}`);
   }
 });
@@ -88,7 +88,7 @@ test('設計層的每個設定都有程式在讀；scripts、assets 與設計文
   assert.deepEqual(stray, []);
 });
 
-test('涵蓋簡報每一頁都過關：簡報與閱讀版，0 離格、每頁至多 4 種字級、線寬 3 種、0 圓角陰影漸層、結構 0 彩色、去色後層級成立', (t) => {
+test('涵蓋簡報每一頁都過關：簡報與閱讀版，0 離格、每頁至多 4 種字級、線寬 3 種、0 圓角陰影漸層、標題以外的結構用灰階、去色後層級成立', (t) => {
   const dir = temp(t);
   for (const mode of ['present', 'read']) {
     const { story, manifest } = coverageStory({ mode });

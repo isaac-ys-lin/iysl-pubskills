@@ -67,8 +67,8 @@ export function apca(text, background) {
   return c > -0.1 ? 0 : (c + 0.027) * 100;
 }
 
-// Roles that may carry hue on a key-plate layer: the spot color, the category hues and the two signals.
-const CHROMATIC_ROLES = new Set(['focus', 'categorical', 'better', 'worse']);
+// Roles that may carry hue on a key-plate layer: headings, the spot color, category hues and signals.
+const CHROMATIC_ROLES = new Set(['cover', 'title', 'focus', 'categorical', 'better', 'worse']);
 // Neighbouring gray steps must differ by at least this much OKLab lightness, the same floor color.ordered uses.
 const LADDER_GAP = 0.06;
 const NEUTRAL = 0.015;

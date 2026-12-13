@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const check = (file) => spawnSync(process.execPath, ['scripts/check-design.js', file], { cwd: root, encoding: 'utf8' });
 
-test('墨色與 B′ 設計層都通過命令列檢查', () => {
+test('全球藍與 B′ 設計層都通過命令列檢查', () => {
   for (const file of ['design/tokens.json', 'design/tokens.blue.json']) {
     const child = check(file);
     assert.equal(child.status, 0, `${file}: ${child.stdout}${child.stderr}`);
@@ -27,6 +27,7 @@ test('壞設計層指出焦點與灰色太近、標籤低對比、類別色在�
 
 test('墨色層會攔下對比足夠但帶藍的標題', () => {
   const design = loadTokens();
+  design.colorChecks.neutralInk = true;
   design.color.title = '#142E6E';
   assert.ok(checkDesign(design).failures.some(message => message.includes('color.title 的 OKLab 彩度')));
 });

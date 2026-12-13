@@ -6,7 +6,7 @@ import { SLUG } from './brand.js';
 
 function cssParts(tokens) {
   const c = tokens.color;
-  // Key-plate layers (a named gray ladder) keep structure neutral, drop shadows, and leave out rules nothing uses.
+  // Key-plate layers (a named gray ladder) keep subheadings neutral, drop shadows, and leave out rules nothing uses.
   const plate = Boolean(c.ladder);
   const font = [...tokens.font.latin, ...tokens.font.cjk].map((name) => `"${name}"`).join(', ');
   // Explicit screen sizes are CSS px; legacy layers keep the original slide-size calculation.
@@ -46,7 +46,7 @@ h1, h2, h3, p { margin-top: 0; }
 h1, h2, h3 { color: var(--cp-title); line-height: 1.25; }
 h1 { font-size: clamp(32px, 7vw, var(--cp-display)); letter-spacing: -.035em; }
 h2 { font-size: var(--cp-title-size); letter-spacing: -.02em; }
-h3 { font-size: var(--cp-sub); }
+h3 { ${plate ? 'color: var(--cp-ink); ' : ''}font-size: var(--cp-sub); }
 p, li { max-width: 72ch; }
 a { color: var(--cp-${plate ? 'ink' : 'accent'}); text-underline-offset: .16em; }
 .report-cover h1 { color: var(--cp-cover); font-family: var(--cp-display-font); }

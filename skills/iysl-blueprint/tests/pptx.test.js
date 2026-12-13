@@ -298,9 +298,10 @@ test('close uses paper background, ink bold tasks, right-aligned muted owners/da
   const cover = await xml(zip, 'ppt/slides/slide1.xml'), root = await xml(zip, 'ppt/slides/slide2.xml');
   assert.equal(value(one(cover, 'p:bg'), 'a:srgbClr'), hex(C.cover ? C.onDark[0] : C.dark));
   assert.equal(value(one(root, 'p:bg'), 'a:srgbClr'), hex(C.closePaper));
+  assert.equal(value(shapeText(root, '決議'), 'a:srgbClr'), hex(C.title));
   for (const text of ['提出草案', '確認範圍']) {
     const s = shapeText(root, text);
-    assert.ok(nodes(s, 'a:rPr').every((r) => r.attrs.b === '1' && value(r, 'a:srgbClr') === hex(C.title)));
+    assert.ok(nodes(s, 'a:rPr').every((r) => r.attrs.b === '1' && value(r, 'a:srgbClr') === hex(C.text)));
   }
   for (const text of ['營運科', '規劃科', '月底', '資料來源：會議決議', '2 / 4']) {
     const s = shapeText(root, text);

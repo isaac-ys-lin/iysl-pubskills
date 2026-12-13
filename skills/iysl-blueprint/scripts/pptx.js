@@ -881,10 +881,11 @@ LAYOUT.statement = (slide, ctx) => {
   if (page.focus && at < 0) ctx.warn(`第 ${ctx.n} 頁的 focus「${page.focus}」不在 claim 裡`);
   // Where the layer sets the statement in regular weight, the focus phrase alone is bold: it still leads once color is gone.
   const bold = T.type.statement.bold ?? true;
-  const runs = at < 0 ? [run(claim, { px: S, bold })] : [
-    run(claim.slice(0, at), { px: S, bold }),
+  const base = { px: S, bold, color: PLATE ? C.title : C.text };
+  const runs = at < 0 ? [run(claim, base)] : [
+    run(claim.slice(0, at), base),
     run(page.focus, { px: S, bold: true, color: C.focus }),
-    run(claim.slice(at + page.focus.length), { px: S, bold }),
+    run(claim.slice(at + page.focus.length), base),
   ].filter((r) => r.text);
   const n = lines(claim, S, width);
   const noteN = page.note ? lines(page.note, T.type.body.px, width) : 0;
@@ -1593,7 +1594,7 @@ LAYOUT.close = (slide, ctx) => {
     for (const [x, w, , key] of cols) {
       if (r[key]) checkWrap(ctx, `visual.rows[${r.index}].${key}`, r[key], CELL, w, Math.max(0, Math.floor((rowH - 16) / (CELL * LH))), key !== 'task');
       text(slide, r[key] ?? '', { x, y, w, h: rowH, px: CELL, valign: 'middle',
-        color: key === 'task' ? ink : muted, bold: key === 'task', align: key === 'task' ? 'left' : 'right' });
+        color: key === 'task' ? (PLATE ? C.text : ink) : muted, bold: key === 'task', align: key === 'task' ? 'left' : 'right' });
     }
   });
 };

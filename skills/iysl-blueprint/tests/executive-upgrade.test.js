@@ -29,7 +29,7 @@ test('簡報字級採 √2 五階且逐階嚴格遞減：48/34/24/17/12 pt', () 
   assert.equal(pt('label'), pt('source'), '標籤與頁底來源註解同一階');
 });
 
-test('用色紀律：標題墨黑、內文近黑不染藍、focus 欄位改用淡灰底與頂部色條', async () => {
+test('用色紀律：大標用全球藍、小標與內文用墨黑、focus 欄位改用淡灰底與頂部色條', async () => {
   const story = {
     title: '用色測試',
     pages: [
@@ -45,16 +45,18 @@ test('用色紀律：標題墨黑、內文近黑不染藍、focus 欄位改用�
   const s2 = await zip.file('ppt/slides/slide2.xml').async('string');
   const s3 = await zip.file('ppt/slides/slide3.xml').async('string');
   const shapeOf = (xml, text) => [...xml.matchAll(/<p:sp>[\s\S]*?<\/p:sp>/g)].map((m) => m[0]).find((sp) => sp.includes(`<a:t>${text}</a:t>`));
-  // Process focus body uses dark ink (1A1A1A), never focus blue (1E3A7A).
+  assert.match(shapeOf(s1, '流程步驟'), /val="000099"/);
+  assert.match(shapeOf(s1, '執行'), /val="1A1A1A"/);
+  // Process focus body uses dark ink (1A1A1A), never focus blue (28317B).
   assert.match(shapeOf(s1, '專注核心正文'), /val="1A1A1A"/);
-  assert.doesNotMatch(shapeOf(s1, '專注核心正文'), /val="1E3A7A"/);
+  assert.doesNotMatch(shapeOf(s1, '專注核心正文'), /val="28317B"/);
   // Columns focus uses the wash fill (F5F5F5; the warm surface F6F5F1 is gone) + dark heading, not blue heading wall.
   assert.match(s2, /val="F5F5F5"/);
   assert.doesNotMatch(s2, /val="F6F5F1"/);
   assert.match(shapeOf(s2, '焦點中欄'), /val="1A1A1A"/);
   // List focus uses dark heading with left focus bar.
   assert.match(shapeOf(s3, '焦點項目'), /val="1A1A1A"/);
-  assert.match(s3, /val="1E3A7A"/);
+  assert.match(s3, /val="28317B"/);
 });
 
 test('高階主管混合模式：present 支援雙層重點、panels（含 figure 與 points）、scorecard、雙層遞進 flow 與 0.25s build 動畫', async () => {
