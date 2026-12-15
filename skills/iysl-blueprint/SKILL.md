@@ -14,6 +14,7 @@ metadata:
 先辨認內容可否重組，再選交付用途。沿用使用者已給的讀者背景、目的與格式；只有缺口會實質改變取捨時，才詢問一次。
 
 - **只換樣式**：沿用原文，依 [既有檔案流程](references/formats.md)在副本上修改指定圖表或圖片，保留原檔、頁序、公式與可編輯內容。Office 擷取僅是可讀內容與快取，不是整份文件的往返重建模型；讀不到與只取得快取的部分須揭露。
+- **主管簡報**給總經理、高階主管、經營會議或董事會的新稿與內容重整，先讀[主管簡報的規劃與審查](references/executive.md)，再寫故事稿。架構未定時比較三種講法，已定案就沿用。只換樣式或局部改字時不重做規劃。
 - **內容可重組**：使用者指定的格式優先；沒指定時，依讀者怎麼拿到、怎麼讀這份成品來選：
   - 有人上台講：現場簡報（`present`），依下方〈簡報流程〉。
   - 會前寄出、讀者自己逐頁比較證據：閱讀型簡報，在 `story.json` 根層填 `"mode": "read"`，要說的話寫在頁面上而不是 `notes`；依〈簡報流程〉及[閱讀型簡報](references/layouts.md#閱讀型簡報)。
@@ -67,7 +68,8 @@ metadata:
 4. 寫 `out/story.json`，每張內容頁在 `notes` 放 1～3 句講稿（要說的話與底氣防線），計算另列；現場上台簡報可直接運用高階主管混合模式（`evidence` 右欄雙層重點 `points: [{lead, body}]`、`panels` 雙視覺並排、`scorecard` 座標判讀、`flow` 雙層遞進卡 `pairs` 與 `build: true` 0.25 秒逐項淡入）；口徑界線收進 `lede`、`sources.more` 或 `footnotes`；閱讀型簡報把完整論述寫在頁面上。執行 `node evals/check.mjs out/story.json script.md` 核對；範例：`node evals/check.mjs examples/story.json evals/fixtures/example-script.md`。
 5. 執行 `node scripts/pptx.js out/story.json out/deck.pptx` 建檔；需要上台交付三件組時加 `--variants`，一次產出動畫版、無動畫備援版（`_無動畫.pptx`）與無備忘散發版（`_無備忘稿.pptx`，`Notes=0`）。
 6. 依 [預覽與交付](references/layouts.md#預覽與交付)執行 `node scripts/preview.js out/deck.pptx out/preview`；輸出 `page-N.png`、`sheet.png`（整份概覽）、`deck.pdf`。0 項容量警告只代表未偵測到溢出，仍逐頁找孤字與不均勻換行。
-7. 依警告和預覽修正最弱的一頁，再重建、重驗。能派 subagent 時，可請不同 subagent 對照原稿與需求，分別檢查數字、版面和敘事（含標題是否比原稿強），再整合修正。交付集中列：核心判斷、第 2 步有選題時選定的問題與未放入的原稿內容、缺資料／未完成頁、最弱頁修改前後及原因、哪些圖為原生可編輯／SVG，再依〈交付證據〉回報。編輯限制見 [設計差異](docs/design-diff.md)。
+7. 主管簡報交付前，依[三個審查角度](references/executive.md)分別檢查理解、專業正確性與表達。先只看投影片，確認不聽講稿也能掌握結論和限制，再修正並重驗。
+8. 依警告和預覽修正最弱的一頁，再重建、重驗。能派 subagent 時，可請不同 subagent 對照原稿與需求，分別檢查數字、版面和敘事（含標題是否比原稿強），再整合修正。交付集中列：核心判斷、第 2 步有選題時選定的問題與未放入的原稿內容、缺資料／未完成頁、最弱頁修改前後及原因、哪些圖為原生可編輯／SVG，再依〈交付證據〉回報。編輯限制見 [設計差異](docs/design-diff.md)。
 
 ## 交付證據
 
