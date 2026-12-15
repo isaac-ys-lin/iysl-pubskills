@@ -13,6 +13,7 @@ metadata:
 
 - **只換樣式**時依[既有檔案流程](references/formats.md)在副本上修改指定圖表或圖片，保留原文、頁序、公式與可編輯內容。Office 擷取可能只有快取，無法靠它還原整份檔案。
 - **簡報**有人上台講用現場版 `present`，內容頁的 `notes` 寫講稿。會前寄出、讓人逐頁比較證據時，用[閱讀型簡報](references/layouts.md#閱讀型簡報)，在 `story.json` 根層填 `"mode": "read"`，完整論述放在頁面上。
+- **主管簡報**給總經理、高階主管、經營會議或董事會的新稿與內容重整，先讀[主管簡報的規劃與審查](references/executive.md)，再寫故事稿。架構未定時比較三種講法，已定案就沿用。只換樣式或局部改字時不重做規劃。
 - **報告**適合連續閱讀與轉寄。沒指定格式也看不出有上台需求時，依[報告流程](references/report.md)做 `"layout": "web"` 的 HTML。要列印或 PDF 時用預設報告版型。
 - **單張圖**依[圖表選單](references/charts.md)交付獨立 SVG 和可重產的圖表 JSON，保留已知單位、期間、來源與判讀限制。
 
@@ -40,6 +41,7 @@ metadata:
 1. 寫 `out/story.json`，執行 `node evals/check.mjs out/story.json script.md`。對照原稿逐項核對數字對應的指標、期間、系列、單位與分母。驗收器能查數字是否出現及部分算式，抓不到兩組數字對調。
 2. 用 `node scripts/pptx.js out/story.json out/deck.pptx` 建檔。查看落版表，[自動落版](references/layouts.md#自動落版)的選擇不適合時明填 `side` 或 `palette`。需要動畫、無動畫備援與無備忘散發三件組時加 `--variants`。
 3. 依[預覽與交付](references/layouts.md#預覽與交付)執行 `node scripts/preview.js out/deck.pptx out/preview`。先看 `sheet.png`，再逐頁看 `page-N.png`。有問題才修改，改過的頁面重建、重驗並對照原稿。
+4. 主管簡報交付前，依[三個審查角度](references/executive.md)分別檢查理解、專業正確性與表達。先只看投影片，確認不聽講稿也能掌握結論和限制，再修正並重驗。
 
 預覽時問三件事。
 
